@@ -12,6 +12,58 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+interface Result {
+  user_id: string;
+  status: string;
+  detail?: string;
+}
+
+// Sends each pending buy-in refund back to the card it was paid with. A failed
+// refund stays 'pending', so calling this function again retries it.
+async function sendRefunds(supabase: any, challengeId: string): Promise<Result[]> {
+  const { data: refunds, error } = await supabase
+    .from('transactions')
+    .select('id, user_id')
+    .eq('challenge_id', challengeId)
+    .eq('transaction_type', 'refund')
+    .eq('status', 'pending')
+    .is('stripe_refund_id', null);
+  if (error) throw new Error(error.message);
+
+  const results: Result[] = [];
+  for (const refund of refunds ?? []) {
+    try {
+      const { data: participant, error: participantError } = await supabase
+        .from('challenge_participants')
+        .select('stripe_payment_intent_id')
+        .eq('challenge_id', challengeId)
+        .eq('user_id', refund.user_id)
+        .single();
+      if (participantError) throw new Error(participantError.message);
+      if (!participant.stripe_payment_intent_id) throw new Error('No payment on record');
+
+      const sent = await stripe.refunds.create({
+        payment_intent: participant.stripe_payment_intent_id,
+        metadata: { challenge_id: challengeId, user_id: refund.user_id, transaction_id: refund.id },
+      }, { idempotencyKey: `refund-${refund.id}` });
+      if (sent.status === 'failed' || sent.status === 'canceled') {
+        throw new Error(`Stripe refund ${sent.id} is ${sent.status}`);
+      }
+
+      const { error: updateError } = await supabase
+        .from('transactions')
+        .update({ status: 'verified', stripe_refund_id: sent.id })
+        .eq('id', refund.id);
+      if (updateError) throw new Error(updateError.message);
+      results.push({ user_id: refund.user_id, status: 'refunded', detail: sent.id });
+    } catch (e: any) {
+      console.error(`Refund ${refund.id} failed:`, e.message);
+      results.push({ user_id: refund.user_id, status: 'refund_failed', detail: e.message });
+    }
+  }
+  return results;
+}
+
 // Called by a Supabase Database Webhook when challenge.status = 'completed'.
 // The webhook sends the service role JWT automatically — we verify it here.
 serve(async (req) => {
@@ -66,15 +118,10 @@ serve(async (req) => {
       .is('stripe_transfer_id', null);
 
     if (payoutsError) throw new Error(payoutsError.message);
-    if (!payouts || payouts.length === 0) {
-      return new Response(JSON.stringify({ message: 'No pending payouts' }), {
-        headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
-      });
-    }
 
-    const results: { user_id: string; status: string; detail?: string }[] = [];
+    const results = await sendRefunds(supabase, challenge_id);
 
-    for (const payout of payouts) {
+    for (const payout of payouts ?? []) {
       // Look up the winner's Stripe connected account
       const { data: profile } = await supabase
         .from('profiles')
@@ -104,7 +151,7 @@ serve(async (req) => {
           user_id: payout.user_id,
           transaction_id: payout.id,
         },
-      });
+      }, { idempotencyKey: `payout-${payout.id}` });
 
       await supabase
         .from('transactions')

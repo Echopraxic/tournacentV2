@@ -66,11 +66,22 @@ serve(async (req) => {
           // Atomic + idempotent: marks paid, increments prize pool, and records
           // the transaction in a single DB transaction. Duplicate webhook
           // deliveries return false and have no effect (no double-count).
-          const { error: rpcError } = await supabase.rpc('record_buyin_payment', {
+          const { data: recorded, error: rpcError } = await supabase.rpc('record_buyin_payment', {
             p_challenge_id: challenge_id,
             p_user_id: user_id,
           });
           if (rpcError) throw new Error(rpcError.message);
+
+          // Reopening the payment sheet creates a new PaymentIntent and stores
+          // its id. Keep the one that was actually paid, so a refund can find it.
+          if (recorded) {
+            const { error: piError } = await supabase
+              .from('challenge_participants')
+              .update({ stripe_payment_intent_id: pi.id })
+              .eq('challenge_id', challenge_id)
+              .eq('user_id', user_id);
+            if (piError) console.error('Could not store paid PaymentIntent:', piError.message);
+          }
 
           break;
         }
