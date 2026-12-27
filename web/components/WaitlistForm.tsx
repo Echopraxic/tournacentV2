@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { getSupabase } from '@/lib/supabase';
 
 type Status = 'idle' | 'loading' | 'success' | 'duplicate' | 'error';
 
 export default function WaitlistForm() {
+  const inputId = useId();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<Status>('idle');
 
@@ -27,36 +28,45 @@ export default function WaitlistForm() {
 
   if (status === 'success') {
     return (
-      <div className="text-center">
-        <p className="text-2xl font-bold text-primary mb-2">You&apos;re on the list!</p>
-        <p className="text-subtext">We&apos;ll reach out when Tournacent launches. Get your finances ready.</p>
+      <div role="status">
+        <p className="text-2xl font-display font-extrabold text-primary">You&apos;re on the list</p>
+        <p className="mt-1 text-subtext">We&apos;ll email you when Tournacent launches.</p>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3 w-full max-w-md mx-auto">
-      <input
-        type="email"
-        required
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="your@email.com"
-        className="flex-1 px-4 py-3 rounded-xl bg-surface border border-border text-text placeholder-subtext focus:outline-none focus:border-primary text-sm"
-      />
-      <button
-        type="submit"
-        disabled={status === 'loading'}
-        className="px-6 py-3 rounded-xl bg-primary text-bg font-semibold text-sm hover:bg-primary-muted transition-colors disabled:opacity-60 whitespace-nowrap"
-      >
-        {status === 'loading' ? 'Joining...' : 'Get Early Access'}
-      </button>
-      {status === 'duplicate' && (
-        <p className="w-full text-center text-sm text-subtext mt-1">You&apos;re already on the list!</p>
-      )}
-      {status === 'error' && (
-        <p className="w-full text-center text-sm text-danger mt-1">Something went wrong. Please try again.</p>
-      )}
+    <form onSubmit={handleSubmit}>
+      <label htmlFor={inputId} className="sr-only">
+        Email address
+      </label>
+      <div className="flex flex-col sm:flex-row gap-3">
+        <input
+          id={inputId}
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@email.com"
+          className="flex-1 min-w-0 px-4 py-3.5 rounded-md bg-surface border border-border-strong text-base text-text placeholder:text-subtext"
+        />
+        <button
+          type="submit"
+          disabled={status === 'loading'}
+          className="px-6 py-3.5 rounded-md bg-primary text-on-primary font-semibold text-base hover:bg-primary-muted transition-colors disabled:opacity-60 whitespace-nowrap"
+        >
+          {status === 'loading' ? 'Joining...' : 'Join waitlist'}
+        </button>
+      </div>
+      <div role="status">
+        {status === 'duplicate' && (
+          <p className="mt-3 text-sm text-text">You&apos;re already on the list.</p>
+        )}
+        {status === 'error' && (
+          <p className="mt-3 text-sm text-danger">That didn&apos;t go through. Please try again.</p>
+        )}
+      </div>
     </form>
   );
 }

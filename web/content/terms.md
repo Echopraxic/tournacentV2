@@ -1,7 +1,7 @@
 # Tournacent Terms of Service
 
 **Effective Date:** June 3, 2026  
-**Last Updated:** June 3, 2026
+**Last Updated:** December 27, 2026
 
 ---
 
@@ -27,11 +27,13 @@ You must be at least **13 years old** to use Tournacent. By signing up, you conf
 
 ## 4. Challenge Rules
 
-- **Buy-in amounts** are locked when you join a challenge and are non-refundable once the challenge starts.
+- **Buy-in amounts** are locked when you join a challenge and are non-refundable once the challenge starts, except as described under "Refunds" below.
 - **Task completion** is verified by our automated system (Plaid transaction data, photo upload, self-report, quiz, form, counter, or text entry — as specified per task).
-- **The full prize pool** is awarded to the highest-scoring participant at challenge end, minus applicable Stripe processing fees.
+- **Mandatory tasks** are marked in each challenge. If you have not completed every mandatory task when the challenge ends, you are disqualified and cannot win the prize pool, regardless of your score.
+- **The full prize pool** is awarded to the highest-scoring qualifying participant at challenge end, minus applicable Stripe processing fees. To qualify, you must have paid your buy-in, completed every mandatory task, and not have dropped out or been disqualified. If qualifying participants tie for the highest score, the prize pool is split evenly between them.
 - **Manipulation of task verification** — including submission of fraudulent photos, fabricated bank statements, or falsified evidence — will result in immediate disqualification and permanent account termination.
 - **If you drop out** of a challenge, your buy-in is forfeited to the prize pool and you may no longer submit tasks.
+- **Refunds.** Every buy-in is refunded in full to its original payment method, including the buy-ins of participants who dropped out or were disqualified, if (a) no participant qualifies for the prize pool when the challenge ends, or (b) the challenge is cancelled because fewer than 3 participants paid by the buy-in deadline.
 
 ---
 

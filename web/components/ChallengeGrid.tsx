@@ -1,48 +1,49 @@
 import { CHALLENGES } from '@/lib/presets';
+import Glyph from './Glyph';
 
 export default function ChallengeGrid() {
   return (
-    <section className="py-20 px-6 bg-surface/30">
+    <section id="challenges" className="py-20 sm:py-24 px-5 sm:px-6 bg-surface border-y border-border">
       <div className="max-w-6xl mx-auto">
-        <div className="text-center mb-14">
-          <h2 className="text-3xl sm:text-4xl font-bold text-text mb-4">Six challenges, zero excuses</h2>
-          <p className="text-subtext text-lg max-w-xl mx-auto">
-            Every challenge is designed by financial experts with tasks that build real habits.
-          </p>
-        </div>
+        <h2 className="text-3xl sm:text-4xl font-display font-extrabold text-text">
+          Six challenges, zero excuses
+        </h2>
+        <p className="mt-3 text-lg text-subtext max-w-xl">
+          Each one is a set of real money tasks with a deadline. Buy-ins only apply to group play.
+        </p>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {CHALLENGES.map((challenge) => (
-            <div
+            <article
               key={challenge.id}
-              className="bg-surface rounded-2xl p-6 border border-border hover:border-primary/40 transition-colors group"
+              className="flex flex-col bg-bg rounded-md border border-border p-5"
             >
-              <div className="flex items-start justify-between mb-4">
-                <span className="text-3xl">{challenge.emoji}</span>
-                <span className="text-xs text-subtext bg-bg px-3 py-1 rounded-full">
-                  {challenge.duration_days}d · ${challenge.buy_in_amount} buy-in
-                </span>
+              <div className="flex items-center gap-4">
+                <img src={`/icons/badge-${challenge.id}.svg`} alt="" width={64} height={64} />
+                <h3 className="text-lg font-display font-extrabold text-text leading-snug">
+                  {challenge.name}
+                </h3>
               </div>
-
-              <h3 className="text-base font-semibold text-text mb-2 group-hover:text-primary transition-colors">
-                {challenge.name}
-              </h3>
-              <p className="text-subtext text-sm mb-4 leading-relaxed">{challenge.tagline}</p>
-
-              <ul className="space-y-1.5">
-                {challenge.highlights.map((h) => (
-                  <li key={h} className="flex items-center gap-2 text-xs text-subtext">
-                    <span className="text-primary">✓</span>
-                    {h}
+              <p className="mt-4 text-subtext leading-relaxed">{challenge.tagline}</p>
+              <ul className="mt-4 mb-5 flex flex-wrap gap-2">
+                {challenge.highlights.map((highlight) => (
+                  <li key={highlight} className="px-2.5 py-1 rounded-sm bg-soft text-sm text-text">
+                    {highlight}
                   </li>
                 ))}
               </ul>
-
-              <div className="mt-5 pt-4 border-t border-border flex items-center justify-between text-xs text-subtext">
-                <span>{challenge.task_count} tasks</span>
-                <span className="text-primary font-medium">Coming soon →</span>
-              </div>
-            </div>
+              <ul className="mt-auto pt-4 border-t border-border flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-text">
+                <li className="flex items-center gap-1.5">
+                  <Glyph name="clock-sm" /> {challenge.duration_days} days
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <Glyph name="cash-sm" /> ${challenge.buy_in_amount} buy-in
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <Glyph name="tasks-sm" /> {challenge.task_count} tasks
+                </li>
+              </ul>
+            </article>
           ))}
         </div>
       </div>

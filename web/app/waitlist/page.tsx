@@ -8,16 +8,16 @@ export const metadata: Metadata = {
 
 export default function WaitlistPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center px-6 pt-16">
-      <div className="max-w-md w-full text-center">
-        <p className="text-4xl mb-6">🏆</p>
-        <h1 className="text-3xl font-bold text-text mb-3">Join the Waitlist</h1>
-        <p className="text-subtext mb-8 leading-relaxed">
-          Be the first to know when Tournacent launches. Financial challenges with real stakes — and
-          the full prize pool goes to the winner.
+    <div className="flex items-center justify-center px-5 sm:px-6 py-20">
+      <div className="max-w-lg w-full text-center">
+        <img src="/icons/ticket-lg.svg" alt="" width={128} height={128} className="mx-auto" />
+        <h1 className="mt-4 text-4xl font-display font-extrabold text-text">Save your spot</h1>
+        <p className="mt-3 mb-8 text-lg text-subtext leading-relaxed">
+          Be the first to know when Tournacent launches: money challenges with friends, where the top
+          qualifying score wins the prize pool.
         </p>
         <WaitlistForm />
-        <p className="mt-4 text-xs text-subtext">No spam. Launch notification only.</p>
+        <p className="mt-3 text-sm text-subtext">We&apos;ll only email you when we launch.</p>
       </div>
     </div>
   );

@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
-import { Geist } from 'next/font/google';
+import { Aleo, Geist } from 'next/font/google';
 import './globals.css';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import { Analytics } from '@vercel/analytics/next';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' });
+const aleo = Aleo({ subsets: ['latin'], weight: '800', variable: '--font-aleo' });
 
 export const metadata: Metadata = {
   title: 'Tournacent — Win at your finances',
@@ -28,12 +30,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${geist.variable} h-full antialiased`}>
+    <html lang="en" className={`${geist.variable} ${aleo.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-bg text-text">
         <Nav />
         <main className="flex-1">{children}</main>
         <Footer />
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

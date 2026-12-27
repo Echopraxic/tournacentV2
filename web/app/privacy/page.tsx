@@ -14,9 +14,9 @@ export default function PrivacyPage() {
   const html = marked(raw) as string;
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-20 pt-28">
+    <div className="max-w-3xl mx-auto px-5 sm:px-6 py-14">
       <article
-        className="prose dark:prose-invert max-w-none"
+        className="prose max-w-none"
         dangerouslySetInnerHTML={{ __html: html }}
       />
     </div>

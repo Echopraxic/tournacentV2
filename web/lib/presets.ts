@@ -1,7 +1,6 @@
 export interface MarketingChallenge {
   id: string;
   name: string;
-  emoji: string;
   tagline: string;
   duration_days: number;
   buy_in_amount: number;
@@ -13,7 +12,6 @@ export const CHALLENGES: MarketingChallenge[] = [
   {
     id: 'emergency-fund-sprint',
     name: '30-Day Emergency Fund Sprint',
-    emoji: '🛡️',
     tagline: 'Build your safety net with verified savings milestones.',
     duration_days: 30,
     buy_in_amount: 10,
@@ -23,7 +21,6 @@ export const CHALLENGES: MarketingChallenge[] = [
   {
     id: 'no-spend-reset',
     name: 'No-Spend Reset',
-    emoji: '🔒',
     tagline: 'Cut spending in 3 custom categories for 21 days.',
     duration_days: 21,
     buy_in_amount: 5,
@@ -33,7 +30,6 @@ export const CHALLENGES: MarketingChallenge[] = [
   {
     id: 'debt-destroyer-sprint',
     name: 'Debt Destroyer Sprint',
-    emoji: '💥',
     tagline: 'Eliminate debt with Plaid-verified payoff milestones.',
     duration_days: 30,
     buy_in_amount: 25,
@@ -43,7 +39,6 @@ export const CHALLENGES: MarketingChallenge[] = [
   {
     id: 'investment-starter',
     name: 'Investment Starter',
-    emoji: '📈',
     tagline: 'Open and fund an investment account with guided tasks.',
     duration_days: 30,
     buy_in_amount: 20,
@@ -53,7 +48,6 @@ export const CHALLENGES: MarketingChallenge[] = [
   {
     id: 'bill-negotiation-blitz',
     name: 'Bill Negotiation Blitz',
-    emoji: '📞',
     tagline: 'Call providers, negotiate rates, and document every win.',
     duration_days: 30,
     buy_in_amount: 15,
@@ -63,7 +57,6 @@ export const CHALLENGES: MarketingChallenge[] = [
   {
     id: 'mini-rate-check',
     name: 'Mini Rate Check Sprint',
-    emoji: '⚡',
     tagline: 'Quick wins — negotiate 2+ subscriptions in 7 days.',
     duration_days: 7,
     buy_in_amount: 5,

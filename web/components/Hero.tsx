@@ -1,39 +1,34 @@
+import AppScreen from './AppScreen';
 import WaitlistForm from './WaitlistForm';
 
 export default function Hero() {
   return (
-    <section className="pt-32 pb-20 px-6 text-center">
-      <div className="max-w-3xl mx-auto">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-border bg-surface text-subtext text-xs font-medium mb-8">
-          <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-          Early Access — Join the Waitlist
+    <section className="px-5 sm:px-6 pt-12 lg:pt-0 overflow-hidden border-b border-border">
+      <div className="max-w-6xl mx-auto grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[1.1fr_1fr] gap-12 lg:gap-16 lg:h-[42rem]">
+        <div className="self-center">
+          <h1 className="text-5xl sm:text-6xl lg:text-7xl font-display font-extrabold text-text leading-[1.05] text-balance">
+            Win at your finances.
+          </h1>
+          <p className="mt-6 text-lg sm:text-xl text-subtext leading-relaxed max-w-lg">
+            Take on a money challenge with friends. Everyone buys in, every task is verified, and the
+            top qualifying score takes the prize pool.
+          </p>
+          <div className="mt-8 max-w-lg">
+            <WaitlistForm />
+            <p className="mt-3 text-sm text-subtext">
+              Coming to iOS and Android. We&apos;ll only email you when we launch.
+            </p>
+          </div>
         </div>
 
-        <h1 className="text-5xl sm:text-6xl font-bold tracking-tight text-text leading-tight mb-6">
-          Win at your{' '}
-          <span className="text-primary">finances.</span>
-        </h1>
-
-        <p className="text-lg text-subtext leading-relaxed mb-10 max-w-xl mx-auto">
-          Financial challenges with friends — real stakes, real accountability.
-          Complete verified tasks, climb the leaderboard, and take home the prize pool.
-        </p>
-
-        <WaitlistForm />
-
-        <p className="mt-4 text-xs text-subtext">No spam. We&apos;ll only reach out when we launch.</p>
-
-        <div className="mt-16 grid grid-cols-3 gap-6 max-w-sm mx-auto">
-          {[
-            { value: '6', label: 'Preset Challenges' },
-            { value: '0%', label: 'Platform Fee' },
-            { value: '7', label: 'Verification Methods' },
-          ].map(({ value, label }) => (
-            <div key={label} className="text-center">
-              <p className="text-3xl font-bold text-primary">{value}</p>
-              <p className="text-xs text-subtext mt-1">{label}</p>
-            </div>
-          ))}
+        <div className="h-[30rem] lg:h-auto lg:pt-14">
+          <AppScreen
+            name="leaderboard"
+            alt="The app's leaderboard, with Sam in 2nd place, 35 points behind Avery"
+            sizes="(min-width: 1024px) 380px, 320px"
+            eager
+            className="w-80 max-w-full lg:w-[23.75rem] mx-auto lg:ml-auto lg:mr-6"
+          />
         </div>
       </div>
     </section>

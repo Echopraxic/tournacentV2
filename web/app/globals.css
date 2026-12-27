@@ -1,39 +1,72 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Matches constants/tokens.ts in the app. Change both together. */
 @theme {
-  /* Dark mode defaults (matches app's dark theme) */
-  --color-primary: #00E38C;
-  --color-primary-muted: #00A86B;
-  --color-accent: #10B981;
-  --color-bg: #0B0F14;
-  --color-surface: #121821;
-  --color-text: #ffffff;
-  --color-subtext: #8A94A6;
-  --color-danger: #FF5C5C;
-  --color-border: #1E2733;
+  --color-primary: #b2cda0;
+  --color-primary-muted: #cfe0bb;
+  --color-on-primary: #0f2a1b;
+  --color-gold-ink: #efcb5c;
+  --color-bg: #0c1712;
+  --color-surface: #14241b;
+  --color-raised: #1e3529;
+  --color-soft: #1b3225;
+  --color-text: #f7f0d2;
+  --color-subtext: #a9bca3;
+  --color-danger: #ff9a8a;
+  --color-border: #2f4a3b;
+  --color-border-strong: #6f8d78;
+
+  /* Headlines and numbers only */
+  --font-display: var(--font-aleo), Georgia, serif;
 
   --radius-sm: 8px;
   --radius-md: 16px;
   --radius-lg: 24px;
 }
 
-/* Light mode — switches automatically based on OS preference */
+/* Light mode: switches automatically based on OS preference */
 @media (prefers-color-scheme: light) {
   :root {
-    --color-primary: #00A86B;
-    --color-primary-muted: #007A4D;
-    --color-bg: #F7F9FC;
-    --color-surface: #FFFFFF;
-    --color-text: #0F172A;
-    --color-subtext: #5B6472;
-    --color-danger: #DC2626;
-    --color-border: #E5E7EB;
+    --color-primary: #1b5535;
+    --color-primary-muted: #2f6b47;
+    --color-on-primary: #fcf4ce;
+    --color-gold-ink: #77590c;
+    --color-bg: #f8f3df;
+    --color-surface: #fffcf0;
+    --color-raised: #efe8cb;
+    --color-soft: #e8f0da;
+    --color-text: #173524;
+    --color-subtext: #51644c;
+    --color-danger: #a3281f;
+    --color-border: #d8cfa9;
+    --color-border-strong: #78835f;
   }
 }
 
 html {
+  color-scheme: light dark;
   scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+/* FAQ rows open without script */
+summary::-webkit-details-marker {
+  display: none;
+}
+summary {
+  list-style: none;
 }
 
 body {
@@ -41,4 +74,21 @@ body {
   color: var(--color-text);
   font-family: var(--font-geist-sans, Arial, Helvetica, sans-serif);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Legal pages: the typography plugin defaults to grays */
+.prose {
+  --tw-prose-body: var(--color-text);
+  --tw-prose-headings: var(--color-text);
+  --tw-prose-bold: var(--color-text);
+  --tw-prose-links: var(--color-primary);
+  --tw-prose-counters: var(--color-subtext);
+  --tw-prose-bullets: var(--color-subtext);
+  --tw-prose-hr: var(--color-border);
+  --tw-prose-th-borders: var(--color-border);
+  --tw-prose-td-borders: var(--color-border);
+}
+.prose :is(h1, h2, h3) {
+  font-family: var(--font-display);
+  font-weight: 800;
 }
