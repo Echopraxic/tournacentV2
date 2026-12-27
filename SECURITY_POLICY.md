@@ -292,7 +292,7 @@ The following table tracks all items that were in the critical category. Items m
 | 3 | No automated data deletion (cron jobs) | ✅ **Fixed** | 4 pg_cron jobs: `20260422000004_data_retention_cron.sql` (sessions, balances, challenge anonymization, withdrawn consents) |
 | 4 | Plaid access token not encrypted at rest | ✅ **Fixed** | AES-256-GCM encryption in `exchange-token/index.ts`; decryption in `sync-transactions/index.ts` and `plaid-webhook/index.ts`. Format: `enc:v1:<base64(iv‖ct)>` |
 | 5 | Plaid webhook signatures not verified | ✅ **Fixed** | RS256 JWT verification + body SHA-256 hash check + 5-min freshness window in `plaid-webhook/index.ts`; sandbox bypasses verification (Plaid doesn't sign sandbox events) |
-| 6 | No buy-in refund on dropout | ✅ **Fixed** | `drop_out_of_challenge()` now inserts `refund` transaction and decrements `prize_pool`: `20260422000006_drop_out_refund.sql` |
+| 6 | No buy-in refund on dropout | ✅ **Fixed** | `drop_out_of_challenge()` now inserts `refund` transaction and decrements `prize_pool`: `20260422000006_drop_out_refund.sql`. Superseded by `20261227000001`: a dropped-out player's buy-in now stays in the pool, as the Terms state |
 | 7 | No privacy policy deployed (UI) | ⚠️ **Org action** | `PRIVACY_POLICY.md` written; Privacy Policy link in wallet.tsx opens `https://tournacent.com/privacy`; URL must be live before production |
 | 8 | Data retention not enforced in Supabase backups | ⚠️ **Org action** | Configure Supabase backup retention to 30 days in Dashboard → Settings → Backups |
 | 9 | No DPO / privacy contact assigned | ⚠️ **Org action** | Assign `privacy@tournacent.com` and `dpo@tournacent.com` inboxes; monitor daily |

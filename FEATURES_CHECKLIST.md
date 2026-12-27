@@ -88,7 +88,8 @@ Last updated: 2026-04-21
 - [x] Tasks screen excludes dropped-out participations
 - [x] Leaderboard excludes current user if they dropped out; shows "Dropped Out" badge for other dropped players
 - [x] Join screen blocks re-joining after dropout
-- [x] Buy-in refund on dropout (migration `20260422000006_drop_out_refund.sql`; inserts refund transaction and decrements prize pool)
+- [x] Buy-in is forfeited to the prize pool on dropout (migration `20261227000001_payout_forfeit_refund_rules.sql`)
+- [x] Buy-ins are refunded through Stripe if nobody qualifies or too few players pay (same migration; sent by the `payout-winner` function)
 
 ---
 

@@ -465,22 +465,25 @@ Each milestone must be completed in order—no skipping tiers.
 - User's total points = sum of all completed tasks
 - Only completed tasks award points
 - Broken streaks = zero points for that task attempt
-- Mandatory tasks: failing one does NOT disqualify (unless explicitly required)
+- Mandatory tasks: every one must be completed by the end of the challenge to qualify for the prize
 
 ### Automatic Disqualification
 
 User is disqualified if:
 
-1. **Withdrawal from savings account** (Emergency Fund Sprint)
+1. **Any mandatory task is incomplete when the challenge ends** (all challenges)
+   - Checked by `process_completed_challenges()` before the winner is chosen
+
+2. **Withdrawal from savings account** (Emergency Fund Sprint)
    - Automatic disqualification from deposit milestones
    - User removed from prize eligibility
    - Can remain on leaderboard as "Disqualified" for social accountability
 
-2. **Failed all streaks** (No-Spend Reset)
+3. **Failed all streaks** (No-Spend Reset)
    - Not automatic; user must complete at least one streak task
    - If all attempts fail, user cannot win prize
 
-3. **Failed payment/payment fraud** (Both Challenges)
+4. **Failed payment/payment fraud** (Both Challenges)
    - Non-payment of buy-in disqualifies user
    - Fraudulent payment attempt results in immediate removal
 
@@ -495,10 +498,11 @@ User is disqualified if:
 
 ## Prize Distribution
 
-- Prize pool = buy-in amount × number of active participants
-- Winner = highest points at end of challenge
-- Tie-breaker: First to reach point total wins
-- Disqualified users' buy-in money remains in pool
+- Prize pool = every paid buy-in, including players who later drop out or are disqualified
+- Winner = highest points among qualifying players (paid, all mandatory tasks done, not dropped out or disqualified)
+- Ties split the pool evenly
+- If nobody qualifies, every paid buy-in is refunded in full
+- If fewer than 3 players pay by the buy-in deadline, the challenge is cancelled and every paid buy-in is refunded
 
 **Example:**
 - 4 participants, $20 buy-in each = $80 prize pool

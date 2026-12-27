@@ -329,7 +329,7 @@ See "What You Need to Do" section below.
 ### Resolved ✅
 - Email confirmation disabled for dev/test (re-enable before production)
 - Auto-cancel cron jobs for pending/buy-in-expired challenges (via pg_cron)
-- Buy-in refund on dropout (migration `20260422000006`)
+- Buy-in forfeited to the pool on dropout; refunded if nobody qualifies (migration `20261227000001`)
 - Prize payout logic (pg_cron `process_completed_challenges` in migration `20260401000003`)
 - Password reset flow (deep-link email reset)
 - Age gate for COPPA (13+ minimum, database constraint)
