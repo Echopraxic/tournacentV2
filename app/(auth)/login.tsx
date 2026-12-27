@@ -12,8 +12,12 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/tokens';
 
 export default function Login() {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -74,7 +78,7 @@ export default function Login() {
               onChangeText={(v) => { setEmail(v); setError(null); }}
               autoCapitalize="none"
               keyboardType="email-address"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.subtext}
             />
           </View>
 
@@ -86,7 +90,7 @@ export default function Login() {
               value={password}
               onChangeText={(v) => { setPassword(v); setError(null); }}
               secureTextEntry
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.subtext}
             />
           </View>
 
@@ -135,10 +139,10 @@ export default function Login() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.background,
   },
   content: {
     flex: 1,
@@ -150,13 +154,13 @@ const styles = StyleSheet.create({
     marginBottom: 48,
   },
   logo: {
-    width: 220,
-    height: 80,
+    width: 112,
+    height: 112,
     marginBottom: 12,
   },
   subtitle: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.subtext,
   },
   form: {
     gap: 20,
@@ -167,34 +171,34 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   input: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.surface,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
-    color: '#111827',
+    color: theme.text,
   },
   inputError: {
-    borderColor: '#DC2626',
-    backgroundColor: '#FFF8F8',
+    borderColor: theme.danger,
+    backgroundColor: theme.dangerSoft,
   },
   errorBox: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: theme.dangerSoft,
     borderRadius: 8,
     padding: 12,
   },
   errorText: {
     fontSize: 14,
-    color: '#DC2626',
+    color: theme.danger,
     textAlign: 'center',
     lineHeight: 20,
   },
   button: {
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
@@ -204,7 +208,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   buttonText: {
-    color: '#FFFFFF',
+    color: theme.onPrimary,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -219,11 +223,11 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
   },
   link: {
     fontSize: 14,
-    color: '#10B981',
+    color: theme.primary,
     fontWeight: '600',
   },
   legalRow: {
@@ -233,11 +237,11 @@ const styles = StyleSheet.create({
   },
   legalLink: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: theme.subtext,
     textDecorationLine: 'underline',
   },
   legalSep: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: theme.subtext,
   },
 });

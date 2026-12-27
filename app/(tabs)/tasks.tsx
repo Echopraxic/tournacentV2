@@ -15,17 +15,19 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTheme } from '@/contexts/ThemeContext';
 import { useSwipeAction } from '@/hooks/animations/useSwipeAction';
 import { useScalePress } from '@/hooks/animations/useScalePress';
 import { ProgressBar } from '@/components/ui/ProgressBar';
-import { CheckCircle2, Circle, AlertTriangle, Upload, ImageIcon, Check } from 'lucide-react-native';
+import { AlertTriangle, Upload, ImageIcon, Check } from 'lucide-react-native';
 import { FormModal } from '@/components/FormModal';
 import { QuizModal } from '@/components/QuizModal';
 import { CounterModal, parseCounterTarget } from '@/components/CounterModal';
 import { TextEntryModal } from '@/components/TextEntryModal';
 import { SocialMediaShareModal } from '@/components/SocialMediaShareModal';
 import { showMilestoneNotification } from '@/lib/notifications';
+import { Art, LoadingCoin, getTaskArt, getTaskTypeLabel } from '@/components/icons';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { getTaskTypeColor, ThemeColors, tokens } from '@/constants/tokens';
 
 interface Task {
   id: string;
@@ -64,15 +66,14 @@ const NO_SPEND_CATEGORIES = [
 function SwipeableTaskCard({
   task,
   onPress,
-  getTaskTypeColor,
   counterProgress,
 }: {
   task: Task;
   onPress: (task: Task) => void;
-  getTaskTypeColor: (type: string) => string;
   counterProgress?: { current: number; target: number };
 }) {
-  const { theme } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const { theme, mode } = useTheme();
   const { gesture, animatedStyle, underlayStyle } = useSwipeAction({
     onAction: () => onPress(task),
     disabled: task.completed,
@@ -83,13 +84,13 @@ function SwipeableTaskCard({
       <View style={styles.swipeContainer}>
         {/* Green underlay revealed on swipe */}
         <Animated.View style={[styles.swipeUnderlay, underlayStyle]}>
-          <Check color="#FFFFFF" size={24} />
+          <Check color={theme.onPrimary} size={24} />
         </Animated.View>
 
         <Animated.View
           style={[
             styles.taskCard,
-            { backgroundColor: task.completed ? '#F0FDF4' : theme.surface },
+            { backgroundColor: task.completed ? theme.primarySoft : theme.surface },
             task.completed && styles.taskCardCompleted,
             animatedStyle,
           ]}
@@ -102,16 +103,16 @@ function SwipeableTaskCard({
             <View style={styles.taskContent}>
               <View style={styles.taskLeft}>
                 {task.completed ? (
-                  <CheckCircle2 color="#10B981" size={24} />
+                  <Art name="check-md" size={40} label="Completed" />
                 ) : (
-                  <Circle color="#D1D5DB" size={24} />
+                  <Art name={getTaskArt(task.task_type)} size={40} />
                 )}
                 <View style={styles.taskInfo}>
                   <View style={styles.taskTitleRow}>
                     <Text
                       style={[
                         styles.taskTitle,
-                        { color: task.completed ? '#059669' : theme.text },
+                        { color: task.completed ? theme.primary : theme.text },
                       ]}
                     >
                       {task.title}
@@ -126,16 +127,16 @@ function SwipeableTaskCard({
                   <View
                     style={[
                       styles.taskTypeBadge,
-                      { backgroundColor: `${getTaskTypeColor(task.task_type)}20` },
+                      { backgroundColor: `${getTaskTypeColor(task.task_type, mode)}15` },
                     ]}
                   >
                     <Text
                       style={[
                         styles.taskTypeText,
-                        { color: getTaskTypeColor(task.task_type) },
+                        { color: getTaskTypeColor(task.task_type, mode) },
                       ]}
                     >
-                      {task.task_type}
+                      {getTaskTypeLabel(task.task_type)}
                     </Text>
                   </View>
                   {counterProgress && !task.completed && (
@@ -163,13 +164,13 @@ function SwipeableTaskCard({
               <View
                 style={[
                   styles.pointsBadge,
-                  task.completed ? styles.pointsBadgeCompleted : { backgroundColor: '#DBEAFE' },
+                  task.completed ? styles.pointsBadgeCompleted : { backgroundColor: theme.surfaceRaised },
                 ]}
               >
                 <Text
                   style={[
                     styles.pointsText,
-                    { color: task.completed ? '#059669' : '#1D4ED8' },
+                    { color: task.completed ? theme.primary : theme.text },
                   ]}
                 >
                   {task.points}
@@ -195,6 +196,7 @@ function ConfirmButton({
   disabled?: boolean;
   style?: object;
 }) {
+  const styles = useThemedStyles(makeStyles);
   const { animatedStyle, onPressIn, onPressOut } = useScalePress();
   return (
     <Animated.View style={[animatedStyle, styles.modalButtonConfirm, disabled && styles.modalButtonDisabled, style]}>
@@ -212,6 +214,7 @@ function ConfirmButton({
 }
 
 export default function Tasks() {
+  const styles = useThemedStyles(makeStyles);
   const { user } = useAuth();
   const { theme } = useTheme();
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -511,24 +514,6 @@ export default function Tasks() {
     }
   };
 
-  const getTaskTypeColor = (type: string) => {
-    const colors: Record<string, string> = {
-      savings: '#A78BFA',
-      no_spend: '#84CC16',
-      no_spend_declare: '#84CC16',
-      budget: '#3B82F6',
-      tracking: '#8B5CF6',
-      cooking: '#F59E0B',
-      subscription: '#EF4444',
-      reading: '#10B981',
-      debt_payment: '#F97316',
-      investment: '#0D9488',
-      negotiation: '#6366F1',
-      custom: '#6B7280',
-    };
-    return colors[type] || colors.custom;
-  };
-
   const progressPercentage = maxPoints > 0 ? (totalPoints / maxPoints) * 100 : 0;
   const totalTasksCount = tasks.length;
 
@@ -539,7 +524,7 @@ export default function Tasks() {
           <Text style={styles.headerTitle}>Tasks</Text>
         </View>
         <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Loading...</Text>
+          <LoadingCoin />
         </View>
       </View>
     );
@@ -552,6 +537,7 @@ export default function Tasks() {
           <Text style={styles.headerTitle}>Tasks</Text>
         </View>
         <View style={styles.emptyContainer}>
+          <Art name="trophy-lg" size={128} />
           <Text style={styles.emptyTitle}>No Active Challenge</Text>
           <Text style={styles.emptyText}>
             Join a challenge to see your tasks
@@ -588,9 +574,9 @@ export default function Tasks() {
               <View style={styles.taskContent}>
                 <View style={styles.taskLeft}>
                   {task.completed ? (
-                    <CheckCircle2 color="#10B981" size={24} />
+                    <Art name="check-md" size={40} label="Completed" />
                   ) : (
-                    <Circle color="#D1D5DB" size={24} />
+                    <Art name={getTaskArt(task.task_type)} size={40} />
                   )}
                   <View style={styles.taskInfo}>
                     <View style={styles.taskTitleRow}>
@@ -598,18 +584,18 @@ export default function Tasks() {
                         {task.title}
                       </Text>
                       {task.is_mandatory && (
-                        <AlertTriangle color="#D1D5DB" size={16} />
+                        <AlertTriangle color={theme.borderStrong} size={16} />
                       )}
                     </View>
                     <Text style={styles.taskDescription}>{task.description}</Text>
                     <View
                       style={[
                         styles.taskTypeBadge,
-                        { backgroundColor: '#F3F4F620' },
+                        { backgroundColor: theme.surfaceRaised },
                       ]}
                     >
-                      <Text style={[styles.taskTypeText, { color: '#9CA3AF' }]}>
-                        {task.task_type}
+                      <Text style={[styles.taskTypeText, { color: theme.subtext }]}>
+                        {getTaskTypeLabel(task.task_type)}
                       </Text>
                     </View>
                   </View>
@@ -670,7 +656,6 @@ export default function Tasks() {
             key={task.id}
             task={task}
             onPress={handleTaskPress}
-            getTaskTypeColor={getTaskTypeColor}
             counterProgress={
               task.verification_type === 'counter'
                 ? {
@@ -855,7 +840,7 @@ export default function Tasks() {
                     <Image source={{ uri: evidenceUri }} style={styles.evidencePreview} resizeMode="cover" />
                   ) : (
                     <View style={styles.uploadPlaceholder}>
-                      <ImageIcon size={32} color="#9CA3AF" />
+                      <ImageIcon size={32} color={theme.subtext} />
                       <Text style={styles.uploadPlaceholderText}>Tap to choose a screenshot</Text>
                     </View>
                   )}
@@ -910,30 +895,30 @@ export default function Tasks() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
   },
   header: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     paddingTop: 60,
     paddingBottom: 16,
     paddingHorizontal: 24,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
   },
   headerTitle: {
     fontSize: 28,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   statsHeader: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     padding: 20,
     gap: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
   },
   pointsRow: {
     flexDirection: 'row',
@@ -942,37 +927,37 @@ const styles = StyleSheet.create({
   },
   pointsLabel: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
     marginBottom: 4,
   },
   pointsValue: {
     fontSize: 32,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   maxPoints: {
     alignItems: 'flex-end',
   },
   maxPointsText: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
   },
   progressSection: {
     gap: 8,
   },
   progressBar: {
     height: 8,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.border,
     borderRadius: 4,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
   },
   progressText: {
     fontSize: 12,
-    color: '#6B7280',
+    color: theme.subtext,
     textAlign: 'center',
   },
   feedbackBanner: {
@@ -980,15 +965,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   feedbackSuccess: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: theme.primarySoft,
   },
   feedbackError: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: theme.dangerSoft,
   },
   feedbackText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#111827',
+    color: theme.text,
   },
   scrollView: {
     flex: 1,
@@ -1002,10 +987,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  loadingText: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -1014,13 +995,14 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 24,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
+    marginTop: 16,
     marginBottom: 8,
   },
   emptyText: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.subtext,
     textAlign: 'center',
   },
   swipeContainer: {
@@ -1031,7 +1013,7 @@ const styles = StyleSheet.create({
   },
   swipeUnderlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#00A86B',
+    backgroundColor: theme.primary,
     borderRadius: 12,
     alignItems: 'flex-end',
     justifyContent: 'center',
@@ -1049,39 +1031,39 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   confirmInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   taskCardCompleted: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: theme.primarySoft,
     borderWidth: 1,
-    borderColor: '#D1FAE5',
+    borderColor: theme.primary,
   },
   taskCardDisabled: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
     opacity: 0.7,
   },
   taskTitleDisabled: {
-    color: '#9CA3AF',
+    color: theme.subtext,
   },
   pointsBadgeDisabled: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
   },
   pointsTextDisabled: {
-    color: '#9CA3AF',
+    color: theme.subtext,
   },
   droppedOutBanner: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
     padding: 20,
     alignItems: 'center',
     gap: 4,
   },
   droppedOutBannerTitle: {
     fontSize: 18,
-    fontWeight: '700',
-    color: '#374151',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   droppedOutBannerText: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
     textAlign: 'center',
   },
   taskContent: {
@@ -1105,16 +1087,16 @@ const styles = StyleSheet.create({
   },
   taskTitle: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
     flex: 1,
   },
   taskTitleCompleted: {
-    color: '#059669',
+    color: theme.primary,
   },
   taskDescription: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
     lineHeight: 20,
   },
   taskTypeBadge: {
@@ -1129,7 +1111,7 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
   pointsBadge: {
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.surfaceRaised,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -1137,15 +1119,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pointsBadgeCompleted: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: theme.primarySoft,
   },
   pointsText: {
     fontSize: 18,
-    fontWeight: '700',
-    color: '#1D4ED8',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   pointsTextCompleted: {
-    color: '#059669',
+    color: theme.primary,
   },
   modalOverlay: {
     flex: 1,
@@ -1153,7 +1135,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
@@ -1161,12 +1143,12 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 24,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   modalDescription: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.subtext,
   },
   modalButtons: {
     flexDirection: 'row',
@@ -1177,19 +1159,19 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
     alignItems: 'center',
   },
   modalButtonCancelText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   modalButtonConfirm: {
     flex: 1,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'center',
@@ -1198,14 +1180,14 @@ const styles = StyleSheet.create({
   modalButtonConfirmText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: theme.onPrimary,
   },
   modalButtonDisabled: {
     opacity: 0.4,
   },
   uploadArea: {
     borderWidth: 2,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     borderStyle: 'dashed',
     borderRadius: 12,
     overflow: 'hidden',
@@ -1216,11 +1198,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
   },
   uploadPlaceholderText: {
     fontSize: 14,
-    color: '#9CA3AF',
+    color: theme.subtext,
   },
   evidencePreview: {
     width: '100%',
@@ -1228,7 +1210,7 @@ const styles = StyleSheet.create({
   },
   changePhotoText: {
     fontSize: 13,
-    color: '#10B981',
+    color: theme.primary,
     textAlign: 'center',
     marginTop: -4,
   },
@@ -1241,26 +1223,26 @@ const styles = StyleSheet.create({
   counterProgressTrack: {
     flex: 1,
     height: 4,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.border,
     borderRadius: 2,
     overflow: 'hidden',
   },
   counterProgressFill: {
     height: '100%',
-    backgroundColor: '#F59E0B',
+    backgroundColor: theme.primary,
     borderRadius: 2,
   },
   counterProgressLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#6B7280',
+    color: theme.subtext,
     minWidth: 32,
     textAlign: 'right',
   },
   categoryCount: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#6B7280',
+    color: theme.subtext,
     textAlign: 'center',
     marginTop: -4,
   },
@@ -1275,26 +1257,26 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#F9FAFB',
+    borderColor: theme.border,
+    backgroundColor: theme.background,
   },
   categoryChipSelected: {
-    borderColor: '#84CC16',
-    backgroundColor: '#F7FEE7',
+    borderColor: theme.primary,
+    backgroundColor: theme.primarySoft,
   },
   categoryChipDisabled: {
-    borderColor: '#F3F4F6',
-    backgroundColor: '#F9FAFB',
+    borderColor: theme.border,
+    backgroundColor: theme.background,
   },
   categoryChipText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   categoryChipTextSelected: {
-    color: '#4D7C0F',
+    color: theme.primary,
   },
   categoryChipTextDisabled: {
-    color: '#D1D5DB',
+    color: theme.borderStrong,
   },
 });

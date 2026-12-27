@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { usePlaidLink } from 'react-plaid-link';
 import type { PlaidMetadata } from '@/lib/plaid';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/tokens';
 
 interface PlaidLinkProps {
   linkToken: string;
@@ -17,6 +19,8 @@ interface PlaidLinkProps {
  * (/plaid-oauth) can re-initialize Plaid after the bank redirects back.
  */
 export function PlaidLink({ linkToken, onSuccess, onExit }: PlaidLinkProps) {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   // Persist token for OAuth redirect flow
   useEffect(() => {
     sessionStorage.setItem('plaid_link_token', linkToken);
@@ -45,7 +49,7 @@ export function PlaidLink({ linkToken, onSuccess, onExit }: PlaidLinkProps) {
 
   return (
     <View style={styles.container}>
-      <ActivityIndicator size="large" color="#10B981" />
+      <ActivityIndicator size="large" color={theme.primary} />
       <Text style={styles.text}>
         {ready ? 'Opening bank connection...' : 'Loading Plaid...'}
       </Text>
@@ -53,16 +57,16 @@ export function PlaidLink({ linkToken, onSuccess, onExit }: PlaidLinkProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 16,
-    backgroundColor: '#ffffff',
+    backgroundColor: theme.background,
   },
   text: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.subtext,
   },
 });

@@ -11,6 +11,8 @@ import {
   ScrollView,
 } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -53,6 +55,8 @@ export function TextEntryModal({
   onClose,
   onComplete,
 }: TextEntryModalProps) {
+  const { theme } = useTheme();
+  const s = useThemedStyles(makeStyles);
   const [text, setText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,10 +67,10 @@ export function TextEntryModal({
   const canSubmit = text.trim().length > 0 && hasMinWords;
 
   const wordCountColor = () => {
-    if (minWords === 0) return '#6B7280';
-    if (words >= minWords) return '#059669';
-    if (words >= minWords * 0.75) return '#F59E0B';
-    return '#9CA3AF';
+    if (minWords === 0) return theme.subtext;
+    if (words >= minWords) return theme.primary;
+    if (words >= minWords * 0.75) return theme.text;
+    return theme.subtext;
   };
 
   const handleClose = () => {
@@ -130,7 +134,7 @@ export function TextEntryModal({
                 value={text}
                 onChangeText={setText}
                 placeholder="Start typing here…"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={theme.subtext}
                 multiline
                 textAlignVertical="top"
                 autoFocus
@@ -171,14 +175,14 @@ export function TextEntryModal({
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '90%',
@@ -187,17 +191,17 @@ const s = StyleSheet.create({
     padding: 24,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
     gap: 4,
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   desc: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
     lineHeight: 20,
   },
   body: {
@@ -207,12 +211,12 @@ const s = StyleSheet.create({
   },
   textArea: {
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: theme.borderStrong,
     borderRadius: 12,
     padding: 14,
     fontSize: 15,
-    color: '#111827',
-    backgroundColor: '#F9FAFB',
+    color: theme.text,
+    backgroundColor: theme.background,
     minHeight: 200,
     lineHeight: 22,
   },
@@ -226,8 +230,8 @@ const s = StyleSheet.create({
   },
   errorText: {
     fontSize: 13,
-    color: '#EF4444',
-    backgroundColor: '#FEE2E2',
+    color: theme.danger,
+    backgroundColor: theme.dangerSoft,
     padding: 10,
     borderRadius: 8,
     textAlign: 'center',
@@ -241,19 +245,19 @@ const s = StyleSheet.create({
     flex: 1,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
     alignItems: 'center',
   },
   cancelBtnText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   submitBtn: {
     flex: 2,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     alignItems: 'center',
   },
   submitBtnDisabled: {
@@ -262,6 +266,6 @@ const s = StyleSheet.create({
   submitBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: theme.onPrimary,
   },
 });

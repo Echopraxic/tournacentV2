@@ -22,9 +22,9 @@ interface ButtonProps {
 /**
  * Themed button with three variants and spring scale feedback on every press.
  *
- * primary   — filled with theme.primary, black label
+ * primary   — filled with theme.primary, theme.onPrimary label
  * secondary — transparent with a 1px subtext border, theme.text label
- * danger    — filled with theme.danger, white label
+ * danger    — filled with theme.danger, theme.onDanger label
  *
  * Uses GestureDetector (RNGH) so it composes correctly inside any
  * GestureHandlerRootView without conflicting with parent scroll gestures.
@@ -44,7 +44,7 @@ export function Button({
   const variantStyles: Record<ButtonVariant, { container: ViewStyle; labelColor: string }> = {
     primary: {
       container: { backgroundColor: theme.primary },
-      labelColor: '#000000',
+      labelColor: theme.onPrimary,
     },
     secondary: {
       container: {
@@ -56,7 +56,7 @@ export function Button({
     },
     danger: {
       container: { backgroundColor: theme.danger },
-      labelColor: '#FFFFFF',
+      labelColor: theme.onDanger,
     },
   };
 

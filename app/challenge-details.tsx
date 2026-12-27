@@ -5,12 +5,14 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { AlertTriangle, Zap, TrendingUp, Shield } from 'lucide-react-native';
+import { Art, LoadingCoin, getTaskArt, getTaskTypeLabel } from '@/components/icons';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { getTaskTypeColor, ThemeColors, tokens } from '@/constants/tokens';
 
 interface Task {
   id: string;
@@ -89,6 +91,8 @@ const COMPLETION_GUIDANCE: Record<string, CompletionGuidance> = {
 };
 
 export default function ChallengeDetailsScreen() {
+  const { theme, mode } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const { user } = useAuth();
@@ -118,24 +122,10 @@ export default function ChallengeDetailsScreen() {
     }
   };
 
-  const getTaskTypeColor = (type: string) => {
-    const colors: Record<string, string> = {
-      savings: '#A78BFA',
-      no_spend: '#84CC16',
-      budget: '#3B82F6',
-      tracking: '#8B5CF6',
-      cooking: '#F59E0B',
-      subscription: '#EF4444',
-      reading: '#10B981',
-      custom: '#6B7280',
-    };
-    return colors[type] || colors.custom;
-  };
-
   if (loading) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color="#10B981" />
+      <View style={[styles.container, styles.loading]}>
+        <LoadingCoin />
       </View>
     );
   }
@@ -153,7 +143,7 @@ export default function ChallengeDetailsScreen() {
       <View style={styles.content}>
         <View style={styles.infoCard}>
           <View style={styles.infoRow}>
-            <Zap size={20} color="#10B981" />
+            <Zap size={20} color={theme.primary} />
             <View style={styles.infoContent}>
               <Text style={styles.infoLabel}>Completion Verification</Text>
               <Text style={styles.infoText}>
@@ -165,11 +155,23 @@ export default function ChallengeDetailsScreen() {
 
         <View style={styles.infoCard}>
           <View style={styles.infoRow}>
-            <Shield size={20} color="#10B981" />
+            <Shield size={20} color={theme.primary} />
             <View style={styles.infoContent}>
               <Text style={styles.infoLabel}>Anti-Gaming Rules</Text>
               <Text style={styles.infoText}>
                 Deposits are locked, streaks reset on violations, and tracking is mandatory
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.infoCard}>
+          <View style={styles.infoRow}>
+            <AlertTriangle size={20} color={theme.primary} />
+            <View style={styles.infoContent}>
+              <Text style={styles.infoLabel}>Mandatory Tasks</Text>
+              <Text style={styles.infoText}>
+                Finish every task marked Mandatory before the challenge ends. Miss one and you're disqualified, whatever your score
               </Text>
             </View>
           </View>
@@ -200,25 +202,26 @@ export default function ChallengeDetailsScreen() {
             }}
           >
             <View style={styles.taskHeader}>
+              <Art name={getTaskArt(task.task_type)} size={40} />
               <View style={styles.taskTitleContainer}>
                 <Text style={styles.taskTitle}>{task.title}</Text>
                 {task.is_mandatory && (
                   <View style={styles.mandatoryBadge}>
-                    <AlertTriangle size={14} color="#EF4444" />
-                    <Text style={styles.mandatoryText}>Required</Text>
+                    <AlertTriangle size={14} color={theme.danger} />
+                    <Text style={styles.mandatoryText}>Mandatory</Text>
                   </View>
                 )}
               </View>
               <View
                 style={[
                   styles.pointsBadge,
-                  { backgroundColor: `${getTaskTypeColor(task.task_type)}20` },
+                  { backgroundColor: `${getTaskTypeColor(task.task_type, mode)}15` },
                 ]}
               >
                 <Text
                   style={[
                     styles.pointsText,
-                    { color: getTaskTypeColor(task.task_type) },
+                    { color: getTaskTypeColor(task.task_type, mode) },
                   ]}
                 >
                   {task.points}
@@ -229,16 +232,16 @@ export default function ChallengeDetailsScreen() {
             <View
               style={[
                 styles.taskType,
-                { backgroundColor: `${getTaskTypeColor(task.task_type)}15` },
+                { backgroundColor: `${getTaskTypeColor(task.task_type, mode)}15` },
               ]}
             >
               <Text
                 style={[
                   styles.taskTypeText,
-                  { color: getTaskTypeColor(task.task_type) },
+                  { color: getTaskTypeColor(task.task_type, mode) },
                 ]}
               >
-                {task.task_type}
+                {getTaskTypeLabel(task.task_type)}
               </Text>
             </View>
             <Text style={styles.tappingHint}>Tap for completion guidance</Text>
@@ -277,30 +280,31 @@ export default function ChallengeDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
+  loading: { alignItems: 'center', justifyContent: 'center' },
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
   },
   header: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     paddingTop: 60,
     paddingBottom: 16,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   backButton: {
     fontSize: 16,
-    color: '#10B981',
+    color: theme.primary,
     fontWeight: '600',
   },
   content: {
@@ -309,11 +313,11 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   infoCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
   },
   infoRow: {
     flexDirection: 'row',
@@ -326,25 +330,25 @@ const styles = StyleSheet.create({
   infoLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#111827',
+    color: theme.text,
   },
   infoText: {
     fontSize: 13,
-    color: '#6B7280',
+    color: theme.subtext,
     lineHeight: 18,
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
     marginTop: 8,
   },
   taskCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     gap: 12,
   },
   taskHeader: {
@@ -360,13 +364,13 @@ const styles = StyleSheet.create({
   taskTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#111827',
+    color: theme.text,
   },
   mandatoryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: theme.dangerSoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -375,7 +379,7 @@ const styles = StyleSheet.create({
   mandatoryText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#EF4444',
+    color: theme.danger,
   },
   pointsBadge: {
     paddingHorizontal: 12,
@@ -386,11 +390,11 @@ const styles = StyleSheet.create({
   },
   pointsText: {
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: tokens.fonts.display,
   },
   taskDescription: {
     fontSize: 13,
-    color: '#6B7280',
+    color: theme.subtext,
     lineHeight: 18,
   },
   taskType: {
@@ -406,15 +410,15 @@ const styles = StyleSheet.create({
   },
   tappingHint: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: theme.subtext,
     fontStyle: 'italic',
   },
   guidanceCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 16,
     borderWidth: 2,
-    borderColor: '#10B981',
+    borderColor: theme.primary,
     gap: 16,
     marginTop: 8,
   },
@@ -424,13 +428,13 @@ const styles = StyleSheet.create({
   },
   closeButtonText: {
     fontSize: 14,
-    color: '#10B981',
+    color: theme.primary,
     fontWeight: '600',
   },
   guidanceTitle: {
     fontSize: 18,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   guidanceSection: {
     gap: 8,
@@ -438,11 +442,11 @@ const styles = StyleSheet.create({
   guidanceSectionTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#111827',
+    color: theme.text,
   },
   guidanceText: {
     fontSize: 13,
-    color: '#6B7280',
+    color: theme.subtext,
     lineHeight: 20,
   },
 });

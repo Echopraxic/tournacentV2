@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -62,10 +64,12 @@ const KNOWN_FORM_IDS = new Set([
 const truncate = (s: string, max: number) => s.slice(0, max);
 
 function Label({ children }: { children: React.ReactNode }) {
+  const s = useThemedStyles(makeStyles);
   return <Text style={s.label}>{children}</Text>;
 }
 
 function FieldInput(props: React.ComponentProps<typeof TextInput>) {
+  const s = useThemedStyles(makeStyles);
   return <TextInput style={[s.input, props.style as any]} {...props} />;
 }
 
@@ -78,6 +82,7 @@ function ResultRow({
   value: string;
   accent?: boolean;
 }) {
+  const s = useThemedStyles(makeStyles);
   return (
     <View style={s.resultRow}>
       <Text style={s.resultLabel}>{label}</Text>
@@ -97,6 +102,8 @@ export function FormModal({
   onClose,
   onComplete,
 }: FormModalProps) {
+  const { theme } = useTheme();
+  const s = useThemedStyles(makeStyles);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -472,7 +479,7 @@ export function FormModal({
           </View>
           {debtRows.length > 2 ? (
             <TouchableOpacity onPress={() => removeDebtRow(i)} style={s.removeBtn}>
-              <Trash2 size={16} color="#EF4444" />
+              <Trash2 size={16} color={theme.danger} />
             </TouchableOpacity>
           ) : (
             <View style={{ width: 28 }} />
@@ -480,7 +487,7 @@ export function FormModal({
         </View>
       ))}
       <TouchableOpacity style={s.addRowBtn} onPress={addDebtRow}>
-        <Plus size={16} color="#10B981" />
+        <Plus size={16} color={theme.primary} />
         <Text style={s.addRowBtnText}>Add Debt</Text>
       </TouchableOpacity>
 
@@ -624,7 +631,7 @@ export function FormModal({
               onPress={() => setBillRows(prev => prev.filter((_, idx) => idx !== i))}
               style={s.removeBtn}
             >
-              <Trash2 size={14} color="#EF4444" />
+              <Trash2 size={14} color={theme.danger} />
             </TouchableOpacity>
           ) : (
             <View style={{ width: 28 }} />
@@ -640,7 +647,7 @@ export function FormModal({
           ])
         }
       >
-        <Plus size={16} color="#10B981" />
+        <Plus size={16} color={theme.primary} />
         <Text style={s.addRowBtnText}>Add Bill</Text>
       </TouchableOpacity>
       <Text style={[s.formHint, { marginTop: 4 }]}>
@@ -695,7 +702,7 @@ export function FormModal({
               }
               style={s.removeBtn}
             >
-              <Trash2 size={14} color="#EF4444" />
+              <Trash2 size={14} color={theme.danger} />
             </TouchableOpacity>
           ) : (
             <View style={{ width: 28 }} />
@@ -711,7 +718,7 @@ export function FormModal({
           ])
         }
       >
-        <Plus size={16} color="#10B981" />
+        <Plus size={16} color={theme.primary} />
         <Text style={s.addRowBtnText}>Add Reduction</Text>
       </TouchableOpacity>
 
@@ -881,14 +888,14 @@ export function FormModal({
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '92%',
@@ -897,17 +904,17 @@ const s = StyleSheet.create({
     padding: 24,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
     gap: 4,
   },
   sheetTitle: {
     fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   sheetDesc: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
     lineHeight: 20,
   },
   scroll: { flex: 1 },
@@ -919,17 +926,17 @@ const s = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
     marginTop: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: theme.borderStrong,
     borderRadius: 10,
     padding: 12,
     fontSize: 15,
-    color: '#111827',
-    backgroundColor: '#F9FAFB',
+    color: theme.text,
+    backgroundColor: theme.background,
     marginTop: 4,
   },
   textArea: {
@@ -937,11 +944,11 @@ const s = StyleSheet.create({
   },
   formHint: {
     fontSize: 13,
-    color: '#6B7280',
+    color: theme.subtext,
     lineHeight: 18,
   },
   calcBtn: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: theme.primary,
     borderRadius: 10,
     padding: 14,
     alignItems: 'center',
@@ -951,17 +958,17 @@ const s = StyleSheet.create({
     opacity: 0.4,
   },
   calcBtnText: {
-    color: '#FFFFFF',
+    color: theme.onPrimary,
     fontWeight: '700',
     fontSize: 15,
   },
   resultBox: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: theme.primarySoft,
     borderRadius: 12,
     padding: 16,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#D1FAE5',
+    borderColor: theme.primary,
     marginTop: 10,
   },
   resultRow: {
@@ -972,32 +979,32 @@ const s = StyleSheet.create({
   resultTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#111827',
+    color: theme.text,
     marginBottom: 4,
   },
   resultLabel: {
     fontSize: 14,
-    color: '#374151',
+    color: theme.text,
     flex: 1,
   },
   resultValue: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   resultValueAccent: {
     fontSize: 20,
-    color: '#059669',
+    color: theme.primary,
     fontWeight: '700',
   },
   resultSubtext: {
     fontSize: 12,
-    color: '#6B7280',
+    color: theme.subtext,
   },
   warningText: {
     fontSize: 13,
-    color: '#B45309',
-    backgroundColor: '#FEF3C7',
+    color: theme.text,
+    backgroundColor: theme.surfaceRaised,
     padding: 12,
     borderRadius: 8,
     lineHeight: 18,
@@ -1023,7 +1030,7 @@ const s = StyleSheet.create({
   addRowBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#10B981',
+    color: theme.primary,
   },
   avalancheResultRow: {
     flexDirection: 'row',
@@ -1031,40 +1038,40 @@ const s = StyleSheet.create({
     gap: 8,
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#D1FAE5',
+    borderBottomColor: theme.primary,
   },
   avalancheRank: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#059669',
+    color: theme.primary,
     width: 22,
   },
   avalancheName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#111827',
+    color: theme.text,
   },
   avalancheDetail: {
     fontSize: 12,
-    color: '#6B7280',
+    color: theme.subtext,
     marginTop: 1,
   },
   etfCard: {
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     borderRadius: 12,
     padding: 14,
     gap: 2,
     marginTop: 8,
   },
   etfCardValid: {
-    borderColor: '#6EE7B7',
-    backgroundColor: '#F0FDF4',
+    borderColor: theme.primary,
+    backgroundColor: theme.primarySoft,
   },
   etfLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#111827',
+    color: theme.text,
     marginBottom: 4,
   },
   wordCount: {
@@ -1073,16 +1080,16 @@ const s = StyleSheet.create({
     marginTop: 4,
   },
   wordCountOk: {
-    color: '#059669',
+    color: theme.primary,
     fontWeight: '600',
   },
   wordCountLow: {
-    color: '#9CA3AF',
+    color: theme.subtext,
   },
   tableTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#374151',
+    color: theme.text,
     marginTop: 14,
     marginBottom: 2,
   },
@@ -1091,14 +1098,14 @@ const s = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
     gap: 4,
     marginTop: 6,
   },
   tableHeaderText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#6B7280',
+    color: theme.subtext,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -1108,34 +1115,34 @@ const s = StyleSheet.create({
     gap: 4,
     paddingVertical: 4,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    borderBottomColor: theme.border,
   },
   tableInput: {
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     borderRadius: 8,
     padding: 8,
     fontSize: 13,
-    color: '#111827',
-    backgroundColor: '#F9FAFB',
+    color: theme.text,
+    backgroundColor: theme.background,
   },
   projectionRow: {
     flexDirection: 'row',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    borderBottomColor: theme.border,
     alignItems: 'center',
   },
   projectionCell: {
     fontSize: 13,
-    color: '#374151',
+    color: theme.text,
   },
   errorText: {
     fontSize: 13,
-    color: '#EF4444',
+    color: theme.danger,
     textAlign: 'center',
     marginTop: 8,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: theme.dangerSoft,
     padding: 10,
     borderRadius: 8,
   },
@@ -1148,19 +1155,19 @@ const s = StyleSheet.create({
     flex: 1,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
     alignItems: 'center',
   },
   cancelBtnText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   submitBtn: {
     flex: 2,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     alignItems: 'center',
   },
   submitBtnDisabled: {
@@ -1169,6 +1176,6 @@ const s = StyleSheet.create({
   submitBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: theme.onPrimary,
   },
 });

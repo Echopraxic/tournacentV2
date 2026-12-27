@@ -3,6 +3,8 @@ import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { usePlaidLink } from 'react-plaid-link';
 import { useRouter } from 'expo-router';
 import { plaidApi } from '@/lib/plaid';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/tokens';
 
 /**
  * Handles the OAuth redirect back from the bank on web.
@@ -17,6 +19,8 @@ import { plaidApi } from '@/lib/plaid';
  *   5. On success, exchanges the token and navigates back to the wallet.
  */
 export function PlaidOAuthHandler() {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const router = useRouter();
   const linkToken =
     typeof window !== 'undefined'
@@ -66,29 +70,29 @@ export function PlaidOAuthHandler() {
 
   return (
     <View style={styles.container}>
-      <ActivityIndicator size="large" color="#10B981" />
+      <ActivityIndicator size="large" color={theme.primary} />
       <Text style={styles.text}>Completing bank connection...</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 16,
     padding: 32,
-    backgroundColor: '#ffffff',
+    backgroundColor: theme.background,
   },
   text: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.subtext,
     textAlign: 'center',
   },
   errorText: {
     fontSize: 15,
-    color: '#DC2626',
+    color: theme.danger,
     textAlign: 'center',
     lineHeight: 22,
   },

@@ -1,470 +1,374 @@
-import { useRef, useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  Share as RNShare,
-} from 'react-native';
-import { useTheme } from '@/contexts/ThemeContext';
+import { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Share } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { Share2, Copy } from 'lucide-react-native';
+import { getOrdinal, getSharedRank } from '@/lib/results';
+import { Button } from '@/components/ui/Button';
+import { ProgressBar } from '@/components/ui/ProgressBar';
+import { Art, LoadingCoin, getChallengeBadge, getRankMedal } from '@/components/icons';
+import { useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 interface CompletionGraphicProps {
   challengeId: string;
   userId: string;
-  userRank?: number;
-  totalParticipants?: number;
-  onClose?: () => void;
+  /** `seen` is false when the results never loaded, so they can be offered again. */
+  onClose: (seen: boolean) => void;
+  onOpenWallet: () => void;
 }
 
+interface Standing {
+  userId: string;
+  name: string;
+  points: number;
+  rank: number;
+}
+
+interface Money {
+  amount: number;
+  isSent: boolean;
+}
+
+interface Results {
+  name: string;
+  days: number;
+  isSolo: boolean;
+  isDisqualified: boolean;
+  disqualificationReason: string | null;
+  points: number;
+  maxPoints: number;
+  mandatory: [done: number, total: number];
+  optional: [done: number, total: number];
+  rank: number;
+  isTied: boolean;
+  standings: Standing[];
+  /** Read from the user's own payout, never worked out from the scores. */
+  payout: Money | null;
+  /** Set when nobody qualified and buy-ins went back to the players. */
+  refund: Money | null;
+}
+
+function sumMoney(rows: { amount: number; status: string }[]): Money | null {
+  if (!rows.length) return null;
+  return {
+    amount: rows.reduce((sum, t) => sum + Number(t.amount), 0),
+    isSent: rows.every((t) => t.status === 'verified'),
+  };
+}
+
+async function fetchResults(challengeId: string, userId: string): Promise<Results> {
+  const [challenge, players, tasks, completions, money] = await Promise.all([
+    supabase.from('challenges').select('*').eq('id', challengeId).single(),
+    supabase
+      .from('challenge_participants')
+      .select('*, profiles(display_name)')
+      .eq('challenge_id', challengeId)
+      .order('points', { ascending: false }),
+    supabase.from('tasks').select('id, is_mandatory, points').eq('challenge_id', challengeId),
+    supabase.from('task_completions').select('task_id').eq('user_id', userId).eq('challenge_id', challengeId),
+    supabase
+      .from('transactions')
+      .select('amount, status, transaction_type')
+      .eq('user_id', userId)
+      .eq('challenge_id', challengeId)
+      .in('transaction_type', ['payout', 'refund']),
+  ]);
+
+  // Supabase reports failures in the response instead of throwing
+  const failed = [challenge, players, tasks, completions, money].find((r) => r.error);
+  if (failed?.error) throw failed.error;
+
+  const me = players.data!.find((p) => p.user_id === userId);
+  if (!me) throw new Error('Player not found in this challenge');
+
+  const qualified = players.data!.filter((p) => !p.is_disqualified && !p.dropped_out_at);
+  const doneIds = new Set(completions.data!.map((c) => c.task_id));
+  const tally = (isMandatory: boolean): [number, number] => {
+    const group = tasks.data!.filter((t) => !!t.is_mandatory === isMandatory);
+    return [group.filter((t) => doneIds.has(t.id)).length, group.length];
+  };
+
+  return {
+    name: challenge.data.name,
+    days: challenge.data.duration_days,
+    isSolo: challenge.data.challenge_type === 'solo',
+    isDisqualified: !!me.is_disqualified,
+    disqualificationReason: me.disqualification_reason,
+    points: me.points,
+    maxPoints: tasks.data!.reduce((sum, t) => sum + (t.points || 0), 0),
+    mandatory: tally(true),
+    optional: tally(false),
+    rank: getSharedRank(me.points, qualified),
+    isTied: qualified.filter((p) => p.points === me.points).length > 1,
+    standings: qualified.map((p: any) => ({
+      userId: p.user_id,
+      name: p.profiles?.display_name || 'Player',
+      points: p.points,
+      rank: getSharedRank(p.points, qualified),
+    })),
+    payout: sumMoney(money.data!.filter((t) => t.transaction_type === 'payout')),
+    refund: sumMoney(money.data!.filter((t) => t.transaction_type === 'refund')),
+  };
+}
+
+function getHeadline(r: Results): { title: string; body: string } {
+  if (r.refund) {
+    const amount = `$${r.refund.amount.toFixed(2)}`;
+    return {
+      title: 'Nobody qualified',
+      body: r.refund.isSent
+        ? `Your ${amount} buy-in was refunded to the card you paid with.`
+        : `Your ${amount} buy-in is being refunded to the card you paid with.`,
+    };
+  }
+  if (r.isDisqualified) {
+    const reason = r.disqualificationReason?.trim().replace(/\.$/, '');
+    return {
+      title: 'You were disqualified',
+      body: `${reason ? `${reason}. ` : ''}Your score doesn't count toward the final standings.`,
+    };
+  }
+  if (r.payout) {
+    return {
+      title: r.isTied ? 'You tied for 1st' : 'You won',
+      body: r.payout.isSent
+        ? 'Your winnings were sent to your payout account.'
+        : 'Go to your wallet to claim your winnings or check on them.',
+    };
+  }
+  if (r.isSolo) {
+    return { title: 'Challenge complete', body: `Your ${r.days} days are up. Here's how you did.` };
+  }
+  const players = r.standings.length;
+  return {
+    title: `You ${r.isTied ? 'tied for' : 'finished'} ${getOrdinal(r.rank)}`,
+    body: `${players} ${players === 1 ? 'player' : 'players'} made the final standings.`,
+  };
+}
+
+function buildShareMessage(r: Results): string {
+  const result =
+    r.isSolo ? `I finished ${r.name}! 🎉`
+    : r.isTied ? `I tied for ${getOrdinal(r.rank)} in ${r.name}! 🎉`
+    : r.rank === 1 ? `I won ${r.name}! 🏆`
+    : `I finished ${getOrdinal(r.rank)} in ${r.name}! 🎉`;
+  const done = r.mandatory[0] + r.optional[0];
+  const total = r.mandatory[1] + r.optional[1];
+  return [
+    result,
+    '',
+    r.maxPoints > 0 ? `Score: ${r.points}/${r.maxPoints}` : `Score: ${r.points}`,
+    ...(total > 0 ? [`Tasks: ${done} of ${total}`] : []),
+    `Length: ${r.days} days`,
+    '',
+    'via Tournacent',
+  ].join('\n');
+}
+
+/** Final results for one completed challenge. */
 export function ChallengeCompletionGraphic({
   challengeId,
   userId,
-  userRank,
-  totalParticipants,
   onClose,
+  onOpenWallet,
 }: CompletionGraphicProps) {
-  const { theme } = useTheme();
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<any>(null);
-  const [sharing, setSharing] = useState(false);
+  const styles = useThemedStyles(makeStyles);
+  const [results, setResults] = useState<Results | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    fetchCompletionData();
+  const load = useCallback(async () => {
+    setFailed(false);
+    setResults(null);
+    try {
+      setResults(await fetchResults(challengeId, userId));
+    } catch (error) {
+      console.error('Error fetching results:', error);
+      setFailed(true);
+    }
   }, [challengeId, userId]);
 
-  const fetchCompletionData = async () => {
-    try {
-      // Fetch challenge info
-      const { data: challenge } = await supabase
-        .from('challenges')
-        .select('*')
-        .eq('id', challengeId)
-        .single();
+  useEffect(() => {
+    load();
+  }, [load]);
 
-      // Fetch user's task completions
-      const { data: completions } = await supabase
-        .from('task_completions')
-        .select('task_id, tasks(is_mandatory, points, task_type)')
-        .eq('user_id', userId)
-        .eq('challenge_id', challengeId);
-
-      // Fetch all tasks to calculate metrics
-      const { data: allTasks } = await supabase
-        .from('tasks')
-        .select('id, is_mandatory, points, task_type, form_id')
-        .eq('challenge_id', challengeId);
-
-      // Calculate metrics
-      const totalPoints = completions?.reduce((sum, c: any) => sum + (c.tasks?.points || 0), 0) || 0;
-      const maxPoints = allTasks?.reduce((sum, t) => sum + (t.points || 0), 0) || 0;
-      const mandatoryCompleted = completions?.filter((c: any) => c.tasks?.is_mandatory).length || 0;
-      const optionalCompleted = completions?.filter((c: any) => !c.tasks?.is_mandatory).length || 0;
-
-      // Calculate days elapsed
-      const createdAt = new Date(challenge.created_at);
-      const endDate = new Date(challenge.end_date);
-      const daysElapsed = Math.floor((endDate.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24));
-
-      // Calculate challenge-specific metrics
-      let estimatedImpact = '';
-      if (challenge.preset_id === 'debt-destroyer-sprint') {
-        const estimatedDebtPaid = totalPoints * 3.5;
-        estimatedImpact = `$${estimatedDebtPaid.toFixed(0)} paid toward debt`;
-      } else if (challenge.preset_id === 'investment-starter') {
-        const estimatedInvested = totalPoints * 4;
-        estimatedImpact = `$${estimatedInvested.toFixed(0)} invested`;
-      } else if (challenge.preset_id === 'bill-negotiation-blitz') {
-        const estimatedSavings = totalPoints * 2;
-        estimatedImpact = `$${(estimatedSavings * 12).toFixed(0)}/year saved`;
-      } else if (challenge.preset_id === 'no-spend-reset') {
-        const estimatedSpendingReduced = totalPoints * 2.5;
-        estimatedImpact = `$${estimatedSpendingReduced.toFixed(0)} saved`;
-      } else if (challenge.preset_id === 'emergency-fund-sprint') {
-        const estimatedSaved = totalPoints * 2;
-        estimatedImpact = `$${estimatedSaved.toFixed(0)} saved`;
-      } else if (challenge.preset_id === 'mini-rate-check') {
-        const estimatedMonthlySavings = totalPoints * 3;
-        estimatedImpact = `$${estimatedMonthlySavings.toFixed(0)}/month saved`;
-      }
-
-      setData({
-        challenge,
-        totalPoints,
-        maxPoints,
-        mandatoryCompleted,
-        optionalCompleted,
-        daysElapsed,
-        estimatedImpact,
-      });
-    } catch (error) {
-      console.error('Error fetching completion data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleShare = async () => {
-    setSharing(true);
-    try {
-      const summary = buildShareSummary();
-      await RNShare.share({
-        message: summary,
-        title: 'Challenge Complete!',
-      });
-    } catch (error) {
-      console.error('Error sharing:', error);
-    } finally {
-      setSharing(false);
-    }
-  };
-
-  const buildShareSummary = () => {
-    const { challenge, totalPoints, maxPoints, mandatoryCompleted, optionalCompleted, daysElapsed, estimatedImpact } = data;
-    return `I just completed ${challenge.name}! 🎉\n\nScore: ${totalPoints}/${maxPoints}\nTasks: ${mandatoryCompleted} mandatory, ${optionalCompleted} optional\nTime: ${daysElapsed} days\nImpact: ${estimatedImpact}\n\nvia Tournacent`;
-  };
-
-  if (loading) {
+  if (failed) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={theme.primary} />
+      <View style={styles.centered}>
+        <Art name="error-lg" size={128} />
+        <Text style={styles.title}>Your results didn't load</Text>
+        <Text style={styles.body}>Check your connection and try again.</Text>
+        <Button title="Try Again" onPress={load} style={styles.fullWidth} />
+        <Button title="Close" variant="secondary" onPress={() => onClose(false)} style={styles.fullWidth} />
       </View>
     );
   }
 
-  if (!data) {
-    return null;
+  if (!results) {
+    return (
+      <View style={styles.centered}>
+        <LoadingCoin />
+      </View>
+    );
   }
 
-  const isSoloChallenge = !totalParticipants || totalParticipants <= 1;
+  const r = results;
+  const { title, body } = getHeadline(r);
+  const isRanked = !r.isSolo && !r.isDisqualified;
+  const isFirst = isRanked && r.rank === 1;
+  const medal = isRanked && !isFirst ? getRankMedal(r.rank) : null;
+  const canClaim = !!r.payout && !r.payout.isSent;
+
+  // Top three, plus the user's own row when they placed lower
+  const topThree = r.standings.slice(0, 3);
+  const ownRow = r.standings.find((s) => s.userId === userId);
+  const shownStandings = ownRow && !topThree.includes(ownRow) ? [...topThree, ownRow] : topThree;
+
+  const handleShare = async () => {
+    try {
+      await Share.share({ message: buildShareMessage(r) });
+    } catch (error) {
+      console.error('Error sharing:', error);
+    }
+  };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.contentContainer}
-    >
-      <View style={[styles.graphicRoot, { backgroundColor: theme.background }]}>
-        {/* Header */}
-        <View style={[styles.graphicHeader, { backgroundColor: theme.primary }]}>
-          <Text style={styles.headerEmoji}>🎉</Text>
-          <Text style={styles.headerTitle}>Challenge Complete!</Text>
-        </View>
-
-        {/* Points Card */}
-        <View style={[styles.card, { backgroundColor: theme.surface }]}>
-          <Text style={[styles.cardLabel, { color: theme.subtext }]}>TOTAL SCORE</Text>
-          <View style={styles.pointsDisplay}>
-            <Text style={[styles.pointsValue, { color: theme.primary }]}>
-              {data.totalPoints}
-            </Text>
-            <Text style={[styles.pointsMax, { color: theme.subtext }]}>
-              / {data.maxPoints}
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.progressBar,
-              {
-                backgroundColor: `${theme.subtext}20`,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  backgroundColor: theme.primary,
-                  width: `${(data.totalPoints / data.maxPoints) * 100}%`,
-                },
-              ]}
-            />
-          </View>
-        </View>
-
-        {/* Tasks Card */}
-        <View style={[styles.card, { backgroundColor: theme.surface }]}>
-          <Text style={[styles.cardLabel, { color: theme.subtext }]}>TASKS COMPLETED</Text>
-          <View style={styles.tasksGrid}>
-            <View style={styles.taskStat}>
-              <Text style={[styles.statValue, { color: '#EC4899' }]}>
-                {data.mandatoryCompleted}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.subtext }]}>Mandatory</Text>
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.hero}>
+        <View>
+          <Art
+            name={isFirst ? 'trophy-won-lg' : getChallengeBadge(r.name) ?? 'trophy-lg'}
+            size={isFirst ? 144 : 112}
+          />
+          {medal && (
+            <View style={styles.medal}>
+              <Art name={medal} size={48} />
             </View>
-            <View style={styles.taskStat}>
-              <Text style={[styles.statValue, { color: '#3B82F6' }]}>
-                {data.optionalCompleted}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.subtext }]}>Optional</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Time & Impact Card */}
-        <View style={[styles.card, { backgroundColor: theme.surface }]}>
-          <Text style={[styles.cardLabel, { color: theme.subtext }]}>IMPACT & TIME</Text>
-          <View style={styles.impactRow}>
-            <View style={styles.impactItem}>
-              <Text style={[styles.impactValue, { color: '#10B981' }]}>
-                {data.daysElapsed}
-              </Text>
-              <Text style={[styles.impactLabel, { color: theme.subtext }]}>Days</Text>
-            </View>
-            <View style={styles.impactDivider} />
-            <View style={styles.impactItem}>
-              <Text style={[styles.impactValue, { color: '#F59E0B' }]}>
-                {data.estimatedImpact}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Leaderboard Card (if multiplayer) */}
-        {!isSoloChallenge && userRank && (
-          <View style={[styles.card, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.cardLabel, { color: theme.subtext }]}>YOUR RANK</Text>
-            <View style={styles.rankDisplay}>
-              <Text style={[styles.rankValue, { color: theme.primary }]}>
-                #{userRank}
-              </Text>
-              <Text style={[styles.rankLabel, { color: theme.subtext }]}>
-                of {totalParticipants} competitors
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Challenge Name */}
-        <View style={[styles.card, { backgroundColor: `${theme.primary}10` }]}>
-          <Text style={[styles.challengeName, { color: theme.text }]}>
-            {data.challenge.name}
-          </Text>
-        </View>
-
-        {/* Footer */}
-        <View style={[styles.footer, { backgroundColor: theme.subtext }]}>
-          <Text style={styles.footerText}>via Tournacent</Text>
-        </View>
-      </View>
-
-      {/* Share Button */}
-      <View style={styles.buttonContainer}>
-        <TouchableOpacity
-          style={[styles.button, { backgroundColor: theme.primary }]}
-          onPress={handleShare}
-          disabled={sharing}
-        >
-          {sharing ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <>
-              <Share2 color="#FFFFFF" size={20} />
-              <Text style={styles.buttonText}>Share</Text>
-            </>
           )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.button, { borderColor: theme.subtext, borderWidth: 1 }]}
-          onPress={() => {
-            const summary = buildShareSummary();
-            Alert.alert('Share Summary', summary);
-          }}
-        >
-          <Copy color={theme.primary} size={20} />
-          <Text style={[styles.buttonText, { color: theme.primary }]}>Copy</Text>
-        </TouchableOpacity>
+        </View>
+        <Text style={styles.challengeName}>{r.name}</Text>
+        <Text style={styles.title} accessibilityRole="header">{title}</Text>
+        {r.payout && (
+          <Text style={styles.amount} adjustsFontSizeToFit numberOfLines={1}>
+            ${r.payout.amount.toFixed(2)}
+          </Text>
+        )}
+        {r.payout && r.isTied && <Text style={styles.body}>Your share of the prize pool</Text>}
+        <Text style={styles.body}>{body}</Text>
       </View>
 
-      {onClose && (
-        <TouchableOpacity
-          style={[styles.closeButton, { borderColor: theme.subtext }]}
-          onPress={onClose}
-        >
-          <Text style={[styles.closeText, { color: theme.subtext }]}>Close</Text>
-        </TouchableOpacity>
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Your score</Text>
+        <View style={styles.scoreRow}>
+          <Text style={styles.score}>{r.points}</Text>
+          <Text style={styles.scoreMax}>{r.maxPoints > 0 ? `of ${r.maxPoints} points` : 'points'}</Text>
+        </View>
+        {r.maxPoints > 0 && <ProgressBar progress={r.points / r.maxPoints} />}
+        <View style={styles.facts}>
+          {r.mandatory[1] > 0 && (
+            <Fact label="Mandatory tasks" value={`${r.mandatory[0]} of ${r.mandatory[1]}`} />
+          )}
+          {r.optional[1] > 0 && (
+            <Fact label="Optional tasks" value={`${r.optional[0]} of ${r.optional[1]}`} />
+          )}
+          <Fact label="Length" value={`${r.days} days`} />
+        </View>
+      </View>
+
+      {!r.isSolo && shownStandings.length > 0 && (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Final standings</Text>
+          {shownStandings.map((s) => {
+            const rowMedal = getRankMedal(s.rank);
+            const isMe = s.userId === userId;
+            return (
+              <View key={s.userId} style={[styles.standing, isMe && styles.standingMe]}>
+                <View style={styles.standingRank}>
+                  {rowMedal ? (
+                    <Art name={rowMedal} size={32} label={`Rank ${s.rank}`} />
+                  ) : (
+                    <Text style={styles.standingNumber}>{s.rank}</Text>
+                  )}
+                </View>
+                <Text style={styles.standingName} numberOfLines={1}>
+                  {s.name}{isMe && ' (You)'}
+                </Text>
+                <Text style={styles.standingPoints}>{s.points} pts</Text>
+              </View>
+            );
+          })}
+        </View>
       )}
+
+      <View style={styles.actions}>
+        {canClaim && <Button title="Go to Wallet" onPress={onOpenWallet} />}
+        {!r.isDisqualified && (
+          <Button title="Share Results" variant={canClaim ? 'secondary' : 'primary'} onPress={handleShare} />
+        )}
+        <Button
+          title="Done"
+          variant={r.isDisqualified ? 'primary' : 'secondary'}
+          onPress={() => onClose(true)}
+        />
+      </View>
+
+      <View style={styles.footer}>
+        <Art name="splash-icon" size={64} />
+        <Text style={styles.footerText}>Tournacent</Text>
+      </View>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  contentContainer: {
-    padding: 16,
-    gap: 16,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  graphicRoot: {
-    width: 1080,
-    padding: 60,
-    alignItems: 'center',
-    gap: 40,
-  },
-  graphicHeader: {
-    width: '100%',
-    paddingVertical: 80,
-    paddingHorizontal: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    gap: 20,
-  },
-  headerEmoji: {
-    fontSize: 72,
-  },
-  headerTitle: {
-    fontSize: 56,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textAlign: 'center',
-  },
+function Fact({ label, value }: { label: string; value: string }) {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.fact}>
+      <Text style={styles.factLabel}>{label}</Text>
+      <Text style={styles.factValue}>{value}</Text>
+    </View>
+  );
+}
+
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
+  content: { padding: 16, paddingBottom: 32, gap: 16 },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 12 },
+  fullWidth: { width: '100%' },
+  hero: { alignItems: 'center', paddingTop: 16, paddingHorizontal: 16, gap: 8 },
+  medal: { position: 'absolute', right: -16, bottom: -8 },
+  challengeName: { fontSize: 15, fontWeight: '600', color: theme.subtext, textAlign: 'center', marginTop: 8 },
+  title: { fontSize: 30, fontFamily: tokens.fonts.display, color: theme.text, textAlign: 'center' },
+  amount: { fontSize: 52, fontFamily: tokens.fonts.display, color: theme.goldInk },
+  body: { fontSize: 16, lineHeight: 23, color: theme.subtext, textAlign: 'center' },
   card: {
-    width: '100%',
-    borderRadius: 16,
-    padding: 32,
-    alignItems: 'center',
-  },
-  cardLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 16,
-    letterSpacing: 1,
-  },
-  pointsDisplay: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    marginBottom: 20,
-  },
-  pointsValue: {
-    fontSize: 72,
-    fontWeight: '700',
-  },
-  pointsMax: {
-    fontSize: 32,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  progressBar: {
-    width: '100%',
-    height: 12,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 6,
-  },
-  tasksGrid: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    gap: 40,
-  },
-  taskStat: {
-    alignItems: 'center',
-    gap: 8,
-  },
-  statValue: {
-    fontSize: 48,
-    fontWeight: '700',
-  },
-  statLabel: {
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  impactRow: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 20,
-  },
-  impactItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 8,
-  },
-  impactValue: {
-    fontSize: 36,
-    fontWeight: '700',
-  },
-  impactLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  impactDivider: {
-    width: 2,
-    height: 60,
-    backgroundColor: '#E5E7EB',
-  },
-  rankDisplay: {
-    alignItems: 'center',
-    gap: 8,
-  },
-  rankValue: {
-    fontSize: 56,
-    fontWeight: '700',
-  },
-  rankLabel: {
-    fontSize: 18,
-    fontWeight: '500',
-  },
-  challengeName: {
-    fontSize: 24,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  footer: {
-    width: '100%',
-    paddingVertical: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  footerText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  buttonContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
-  },
-  button: {
-    flex: 1,
-    flexDirection: 'row',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  closeButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
+    backgroundColor: theme.surface,
+    borderRadius: tokens.radius.md,
     borderWidth: 1,
+    borderColor: theme.border,
+    padding: 16,
+    gap: 12,
+  },
+  cardTitle: { fontSize: 18, fontFamily: tokens.fonts.display, color: theme.text },
+  scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  score: { fontSize: 44, fontFamily: tokens.fonts.display, color: theme.primary },
+  scoreMax: { fontSize: 16, color: theme.subtext },
+  facts: { gap: 8 },
+  fact: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  factLabel: { fontSize: 15, color: theme.subtext },
+  factValue: { fontSize: 15, fontWeight: '600', color: theme.text },
+  standing: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
+    gap: 12,
+    minHeight: 48,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: tokens.radius.sm,
   },
-  closeText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  standingMe: { backgroundColor: theme.primarySoft },
+  standingRank: { width: 32, alignItems: 'center' },
+  standingNumber: { fontSize: 18, fontFamily: tokens.fonts.display, color: theme.text },
+  standingName: { flex: 1, fontSize: 16, fontWeight: '600', color: theme.text },
+  standingPoints: { fontSize: 15, fontWeight: '600', color: theme.text },
+  actions: { gap: 12 },
+  footer: { alignItems: 'center', gap: 4, marginTop: 8 },
+  footerText: { fontSize: 18, fontFamily: tokens.fonts.display, color: theme.text },
 });

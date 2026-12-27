@@ -11,6 +11,8 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { ImageIcon, Plus, Minus } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -53,6 +55,8 @@ export function CounterModal({
   onComplete,
   onCounterUpdate,
 }: CounterModalProps) {
+  const { theme } = useTheme();
+  const s = useThemedStyles(makeStyles);
   const [count, setCount] = useState(initialCount);
   const [evidenceUri, setEvidenceUri] = useState<string | null>(null);
   const [evidenceMime, setEvidenceMime] = useState<string>('image/jpeg');
@@ -188,7 +192,7 @@ export function CounterModal({
                 disabled={count <= 0}
                 activeOpacity={0.7}
               >
-                <Minus size={28} color={count <= 0 ? '#D1D5DB' : '#EF4444'} />
+                <Minus size={28} color={count <= 0 ? theme.borderStrong : theme.danger} />
               </TouchableOpacity>
 
               <View style={s.countDisplay}>
@@ -201,7 +205,7 @@ export function CounterModal({
                 onPress={handleIncrement}
                 activeOpacity={0.7}
               >
-                <Plus size={28} color="#FFFFFF" />
+                <Plus size={28} color={theme.onPrimary} />
               </TouchableOpacity>
             </View>
 
@@ -227,7 +231,7 @@ export function CounterModal({
                     />
                   ) : (
                     <View style={s.uploadPlaceholder}>
-                      <ImageIcon size={32} color="#9CA3AF" />
+                      <ImageIcon size={32} color={theme.subtext} />
                       <Text style={s.uploadPlaceholderText}>Tap to choose a photo</Text>
                     </View>
                   )}
@@ -270,14 +274,14 @@ export function CounterModal({
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '85%',
@@ -286,17 +290,17 @@ const s = StyleSheet.create({
     padding: 24,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
     gap: 4,
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   desc: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
     lineHeight: 20,
   },
   body: {
@@ -309,19 +313,19 @@ const s = StyleSheet.create({
   },
   progressTrack: {
     height: 8,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.border,
     borderRadius: 4,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     borderRadius: 4,
   },
   progressLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#6B7280',
+    color: theme.subtext,
     textAlign: 'center',
   },
   counterRow: {
@@ -339,16 +343,16 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   decrementBtn: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: theme.dangerSoft,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: theme.danger,
   },
   incrementBtn: {
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
   },
   counterBtnDisabled: {
-    backgroundColor: '#F3F4F6',
-    borderColor: '#E5E7EB',
+    backgroundColor: theme.surfaceRaised,
+    borderColor: theme.border,
   },
   countDisplay: {
     alignItems: 'center',
@@ -356,39 +360,39 @@ const s = StyleSheet.create({
   },
   countNumber: {
     fontSize: 56,
-    fontWeight: '800',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
     lineHeight: 64,
   },
   countNumberDone: {
-    color: '#059669',
+    color: theme.primary,
   },
   countTarget: {
     fontSize: 14,
-    color: '#9CA3AF',
+    color: theme.subtext,
     fontWeight: '500',
   },
   achievedBanner: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: theme.primarySoft,
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#6EE7B7',
+    borderColor: theme.primary,
   },
   achievedText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#065F46',
+    color: theme.primary,
     textAlign: 'center',
   },
   photoLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   uploadArea: {
     borderWidth: 2,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     borderStyle: 'dashed',
     borderRadius: 12,
     overflow: 'hidden',
@@ -399,11 +403,11 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
   },
   uploadPlaceholderText: {
     fontSize: 14,
-    color: '#9CA3AF',
+    color: theme.subtext,
   },
   evidencePreview: {
     width: '100%',
@@ -411,14 +415,14 @@ const s = StyleSheet.create({
   },
   changePhotoText: {
     fontSize: 13,
-    color: '#10B981',
+    color: theme.primary,
     textAlign: 'center',
     marginTop: -8,
   },
   errorText: {
     fontSize: 13,
-    color: '#EF4444',
-    backgroundColor: '#FEE2E2',
+    color: theme.danger,
+    backgroundColor: theme.dangerSoft,
     padding: 10,
     borderRadius: 8,
     textAlign: 'center',
@@ -432,19 +436,19 @@ const s = StyleSheet.create({
     flex: 1,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
     alignItems: 'center',
   },
   closeBtnText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   completeBtn: {
     flex: 2,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     alignItems: 'center',
   },
   completeBtnDisabled: {
@@ -453,6 +457,6 @@ const s = StyleSheet.create({
   completeBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: theme.onPrimary,
   },
 });

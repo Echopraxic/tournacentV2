@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,11 +11,11 @@ import {
   ActivityIndicator,
   Linking,
 } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { usePaymentSheet } from '@/lib/stripe-rn';
 import { supabase } from '@/lib/supabase';
 import { stripeApi } from '@/lib/stripe';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTheme } from '@/contexts/ThemeContext';
 import { plaidApi } from '@/lib/plaid';
 import { PlaidLink } from '@/components/PlaidLink';
 import { Card } from '@/components/ui/Card';
@@ -26,13 +26,15 @@ import {
   CheckCircle,
   Clock,
   XCircle,
-  Wallet as WalletIcon,
   Link as LinkIcon,
   RefreshCw,
   Shield,
   Trash2,
   Banknote,
 } from 'lucide-react-native';
+import { Art, LoadingCoin } from '@/components/icons';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 const PLAID_CONSENT_VERSION = '1.0';
 const PLAID_CONSENT_TEXT =
@@ -68,6 +70,7 @@ interface ActiveChallenge {
 }
 
 export default function Wallet() {
+  const styles = useThemedStyles(makeStyles);
   const { user } = useAuth();
   const { theme } = useTheme();
   const { initPaymentSheet, presentPaymentSheet } = usePaymentSheet();
@@ -125,9 +128,12 @@ export default function Wallet() {
 
       const { data: participantData } = await supabase
         .from('challenge_participants')
-        .select('challenge_id, payment_status, challenges(*)')
+        // !inner drops finished challenges instead of returning them without details
+        .select('challenge_id, payment_status, challenges!inner(*)')
         .eq('user_id', user.id)
         .eq('challenges.status', 'active')
+        .order('joined_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
 
       if (participantData) {
@@ -166,6 +172,8 @@ export default function Wallet() {
         }
       } else {
         setPendingBuyIn(null);
+        setPrizePoolStatus(null);
+        setConnected(false);
       }
 
       // Load Stripe payout account status
@@ -204,9 +212,12 @@ export default function Wallet() {
     }
   }, [user]);
 
-  useEffect(() => {
-    fetchWalletData();
-  }, [fetchWalletData]);
+  // Refetch on focus so new winnings show when arriving from the results screen
+  useFocusEffect(
+    useCallback(() => {
+      fetchWalletData();
+    }, [fetchWalletData])
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -496,39 +507,39 @@ export default function Wallet() {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'verified':
-        return <CheckCircle color="#10B981" size={20} />;
+        return <CheckCircle color={theme.primary} size={20} />;
       case 'in_progress':
-        return <Clock color="#F59E0B" size={20} />;
+        return <Clock color={theme.text} size={20} />;
       case 'denied':
-        return <XCircle color="#EF4444" size={20} />;
+        return <XCircle color={theme.danger} size={20} />;
       default:
-        return <Clock color="#6B7280" size={20} />;
+        return <Clock color={theme.subtext} size={20} />;
     }
   };
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'verified':
-        return '#D1FAE5';
+        return theme.primarySoft;
       case 'in_progress':
-        return '#FEF3C7';
+        return theme.surfaceRaised;
       case 'denied':
-        return '#FEE2E2';
+        return theme.dangerSoft;
       default:
-        return '#E5E7EB';
+        return theme.surfaceRaised;
     }
   };
 
   const getStatusTextColor = (status: string) => {
     switch (status) {
       case 'verified':
-        return '#059669';
+        return theme.primary;
       case 'in_progress':
-        return '#D97706';
+        return theme.text;
       case 'denied':
-        return '#DC2626';
+        return theme.danger;
       default:
-        return '#6B7280';
+        return theme.subtext;
     }
   };
 
@@ -557,7 +568,7 @@ export default function Wallet() {
           <Text style={[styles.headerTitle, { color: theme.text }]}>Wallet</Text>
         </View>
         <View style={styles.loadingContainer}>
-          <Text style={[styles.loadingText, { color: theme.subtext }]}>Loading...</Text>
+          <LoadingCoin />
         </View>
       </View>
     );
@@ -586,7 +597,7 @@ export default function Wallet() {
           </View>
           <ScrollView style={styles.consentScroll} contentContainerStyle={styles.consentContent}>
             <View style={styles.consentIconRow}>
-              <Shield color="#10B981" size={32} />
+              <Shield color={theme.primary} size={32} />
               <Text style={styles.consentHeading}>Your Privacy Matters</Text>
             </View>
             <Text style={styles.consentBody}>{PLAID_CONSENT_TEXT}</Text>
@@ -610,7 +621,7 @@ export default function Wallet() {
               disabled={!consentChecked || consentSubmitting}
             >
               {consentSubmitting
-                ? <ActivityIndicator size="small" color="#ffffff" />
+                ? <ActivityIndicator size="small" color={theme.onPrimary} />
                 : <Text style={styles.consentAcceptBtnText}>Connect Bank Account</Text>
               }
             </TouchableOpacity>
@@ -678,7 +689,7 @@ export default function Wallet() {
                 onPress={pendingBuyIn ? handleBuyIn : undefined}
                 disabled={payingIn || !pendingBuyIn || buyInClosed}
               >
-                <CreditCard color={pendingBuyIn ? '#10B981' : '#374151'} size={20} />
+                <CreditCard color={pendingBuyIn ? theme.primary : theme.text} size={20} />
                 <Text style={[styles.paymentOptionText, pendingBuyIn ? styles.paymentOptionActiveText : null]}>
                   {payingIn ? 'Processing...' : 'Debit Card'}
                 </Text>
@@ -715,9 +726,15 @@ export default function Wallet() {
             Otherwise the wallet stays focused on Payment Method + Bank Account. */}
         {hasPendingPayout && (
           <View style={styles.connectionSection}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>
-              🎉 You Won ${pendingPayoutAmount.toFixed(2)}
-            </Text>
+            <View style={styles.wonRow}>
+              <Art name="trophy-won-lg" size={72} />
+              <View style={styles.wonText}>
+                <Text style={[styles.wonLabel, { color: theme.text }]}>You Won</Text>
+                <Text style={[styles.wonAmount, { color: theme.goldInk }]}>
+                  ${pendingPayoutAmount.toFixed(2)}
+                </Text>
+              </View>
+            </View>
             <Card style={styles.connectionCard}>
               <View style={styles.connectionHeader}>
                 <View style={styles.connectionInfo}>
@@ -739,13 +756,13 @@ export default function Wallet() {
 
               {!stripeOnboardingComplete && (
                 <TouchableOpacity
-                  style={[styles.connectButton, { backgroundColor: '#6366F1' }]}
+                  style={[styles.connectButton, { backgroundColor: theme.primary }]}
                   onPress={handleSetupPayoutAccount}
                   disabled={stripeOnboarding}
                 >
                   {stripeOnboarding
-                    ? <ActivityIndicator size="small" color="#ffffff" />
-                    : <Banknote size={16} color="#ffffff" />
+                    ? <ActivityIndicator size="small" color={theme.onPrimary} />
+                    : <Banknote size={16} color={theme.onPrimary} />
                   }
                   <Text style={styles.connectButtonText}>
                     {stripeOnboarding ? 'Opening...' : stripeAccountId ? 'Resume Payout Setup' : 'Receive My Prize'}
@@ -824,9 +841,9 @@ export default function Wallet() {
                 disabled={linkTokenLoading}
               >
                 {linkTokenLoading ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
+                  <ActivityIndicator size="small" color={theme.onPrimary} />
                 ) : (
-                  <LinkIcon size={16} color="#ffffff" />
+                  <LinkIcon size={16} color={theme.onPrimary} />
                 )}
                 <Text style={styles.connectButtonText}>
                   {linkTokenLoading ? 'Preparing...' : 'Connect Bank via Plaid'}
@@ -898,14 +915,14 @@ export default function Wallet() {
                 </>
               ) : (
                 <TouchableOpacity
-                  style={[styles.connectButton, { backgroundColor: '#F97316' }]}
+                  style={[styles.connectButton, { backgroundColor: theme.primary }]}
                   onPress={handleConnectDebtAccount}
                   disabled={debtLinkTokenLoading}
                 >
                   {debtLinkTokenLoading ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
+                    <ActivityIndicator size="small" color={theme.onPrimary} />
                   ) : (
-                    <LinkIcon size={16} color="#ffffff" />
+                    <LinkIcon size={16} color={theme.onPrimary} />
                   )}
                   <Text style={styles.connectButtonText}>
                     {debtLinkTokenLoading ? 'Preparing...' : 'Connect Credit Card via Plaid'}
@@ -923,8 +940,8 @@ export default function Wallet() {
 
             <Card style={styles.prizePoolCard}>
               <View style={styles.prizePoolHeader}>
-                <WalletIcon color={theme.primary} size={32} />
-                <Text style={[styles.prizePoolAmount, { color: theme.primary }]}>${prizePoolStatus.total_pool}</Text>
+                <Art name="coin-stack-lg" size={72} />
+                <Text style={[styles.prizePoolAmount, { color: theme.goldInk }]}>${prizePoolStatus.total_pool}</Text>
               </View>
 
               <View style={styles.prizePoolStats}>
@@ -971,7 +988,7 @@ export default function Wallet() {
             <Text style={[styles.privacyLinkText, { color: theme.subtext }]}>Privacy Policy</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.deleteAccountRow} onPress={handleDeleteAccount}>
-            <Trash2 color="#DC2626" size={16} />
+            <Trash2 color={theme.danger} size={16} />
             <Text style={styles.deleteAccountText}>Delete My Account</Text>
           </TouchableOpacity>
         </View>
@@ -1010,10 +1027,10 @@ export default function Wallet() {
                       style={[
                         styles.transactionAmount,
                         { color: theme.text },
-                        transaction.transaction_type === 'payout' && { color: theme.primary },
+                        transaction.transaction_type !== 'buy_in' && { color: theme.primary },
                       ]}
                     >
-                      {transaction.transaction_type === 'payout' ? '+' : '-'}$
+                      {transaction.transaction_type === 'buy_in' ? '-' : '+'}$
                       {transaction.amount}
                     </Text>
                     <View
@@ -1042,7 +1059,7 @@ export default function Wallet() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -1051,11 +1068,11 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     paddingHorizontal: 24,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
   },
   headerTitle: {
     fontSize: 28,
-    fontWeight: '700',
+    fontFamily: tokens.fonts.display,
   },
   scrollView: {
     flex: 1,
@@ -1069,13 +1086,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  loadingText: {
-    fontSize: 16,
-  },
   // Modal
   modalContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.background,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -1085,18 +1099,18 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
   },
   modalCancel: {
     fontSize: 16,
-    color: '#10B981',
+    color: theme.primary,
     fontWeight: '600',
     width: 60,
   },
   modalTitle: {
     fontSize: 17,
-    fontWeight: '600',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   // Payment Method
   connectionSection: {
@@ -1104,7 +1118,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: tokens.fonts.display,
   },
   connectionCard: {
     gap: 16,
@@ -1124,13 +1138,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   explainerBox: {
-    backgroundColor: '#F0F9FF',
+    backgroundColor: theme.surfaceRaised,
     padding: 12,
     borderRadius: 8,
   },
   explainerText: {
     fontSize: 14,
-    color: '#1E40AF',
+    color: theme.text,
     lineHeight: 20,
   },
   paymentOptions: {
@@ -1141,66 +1155,66 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 16,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
   },
   paymentOptionActive: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#10B981',
+    backgroundColor: theme.primarySoft,
+    borderColor: theme.primary,
   },
   paymentOptionText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   paymentOptionActiveText: {
-    color: '#10B981',
+    color: theme.primary,
   },
   buyInBanner: {
-    backgroundColor: '#FFF7ED',
+    backgroundColor: theme.surfaceRaised,
     borderRadius: 12,
     padding: 16,
     gap: 4,
     borderWidth: 1,
-    borderColor: '#FED7AA',
+    borderColor: theme.borderStrong,
   },
   buyInTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#92400E',
+    color: theme.text,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   buyInAmount: {
     fontSize: 28,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   buyInChallenge: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
     marginBottom: 4,
   },
   buyInDeadline: {
     fontSize: 13,
-    color: '#DC2626',
+    color: theme.danger,
     fontWeight: '500',
     marginBottom: 8,
   },
   buyInButton: {
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 4,
   },
   buyInButtonDisabled: {
-    backgroundColor: '#9CA3AF',
+    backgroundColor: theme.borderStrong,
   },
   buyInButtonText: {
-    color: '#FFFFFF',
+    color: theme.onPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -1239,23 +1253,23 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   plaidExplainerBox: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: theme.primarySoft,
     padding: 12,
     borderRadius: 8,
   },
   plaidExplainerText: {
     fontSize: 14,
-    color: '#166534',
+    color: theme.primary,
     lineHeight: 20,
   },
   plaidErrorBox: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: theme.dangerSoft,
     padding: 12,
     borderRadius: 8,
   },
   plaidErrorText: {
     fontSize: 13,
-    color: '#DC2626',
+    color: theme.danger,
     lineHeight: 18,
   },
   connectButton: {
@@ -1263,12 +1277,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     borderRadius: 12,
     paddingVertical: 14,
   },
   connectButtonText: {
-    color: '#FFFFFF',
+    color: theme.onPrimary,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -1277,27 +1291,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#F0FDF4',
+    backgroundColor: theme.primarySoft,
     borderRadius: 12,
     paddingVertical: 12,
     borderWidth: 1,
-    borderColor: '#10B981',
+    borderColor: theme.primary,
   },
   syncButtonText: {
-    color: '#10B981',
+    color: theme.primary,
     fontSize: 15,
     fontWeight: '600',
   },
   syncButtonDisabled: {
-    borderColor: '#E5E7EB',
-    backgroundColor: '#F9FAFB',
+    borderColor: theme.border,
+    backgroundColor: theme.background,
   },
   syncButtonTextDisabled: {
-    color: '#9CA3AF',
+    color: theme.subtext,
   },
   lastSyncedText: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: theme.subtext,
     textAlign: 'center',
     marginBottom: -4,
   },
@@ -1308,17 +1322,34 @@ const styles = StyleSheet.create({
   prizePoolCard: {
     gap: 16,
   },
+  wonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginBottom: 12,
+  },
+  wonText: {
+    flex: 1,
+  },
+  wonLabel: {
+    fontSize: 18,
+    fontFamily: tokens.fonts.display,
+  },
+  wonAmount: {
+    fontSize: 32,
+    fontFamily: tokens.fonts.display,
+  },
   prizePoolHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
   },
   prizePoolAmount: {
     fontSize: 36,
-    fontWeight: '700',
+    fontFamily: tokens.fonts.display,
   },
   prizePoolStats: {
     flexDirection: 'row',
@@ -1331,7 +1362,7 @@ const styles = StyleSheet.create({
   },
   prizePoolStatValue: {
     fontSize: 24,
-    fontWeight: '700',
+    fontFamily: tokens.fonts.display,
   },
   prizePoolStatLabel: {
     fontSize: 14,
@@ -1339,16 +1370,16 @@ const styles = StyleSheet.create({
   divider: {
     width: 1,
     height: 40,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.border,
   },
   nudgeBox: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: theme.surfaceRaised,
     padding: 12,
     borderRadius: 8,
   },
   nudgeText: {
     fontSize: 14,
-    color: '#92400E',
+    color: theme.text,
     lineHeight: 20,
   },
   // Consent modal
@@ -1366,12 +1397,12 @@ const styles = StyleSheet.create({
   },
   consentHeading: {
     fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   consentBody: {
     fontSize: 14,
-    color: '#374151',
+    color: theme.text,
     lineHeight: 22,
   },
   consentCheckRow: {
@@ -1384,43 +1415,43 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 4,
     borderWidth: 2,
-    borderColor: '#D1D5DB',
+    borderColor: theme.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
   },
   checkboxChecked: {
-    backgroundColor: '#10B981',
-    borderColor: '#10B981',
+    backgroundColor: theme.primary,
+    borderColor: theme.primary,
   },
   checkmark: {
-    color: '#ffffff',
+    color: theme.onPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
   consentCheckLabel: {
     flex: 1,
     fontSize: 14,
-    color: '#374151',
+    color: theme.text,
     lineHeight: 20,
   },
   privacyLinkSmall: {
     fontSize: 13,
-    color: '#10B981',
+    color: theme.primary,
     fontWeight: '500',
   },
   consentAcceptBtn: {
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
   },
   consentAcceptBtnDisabled: {
-    backgroundColor: '#9CA3AF',
+    backgroundColor: theme.borderStrong,
   },
   consentAcceptBtnText: {
-    color: '#ffffff',
+    color: theme.onPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -1450,7 +1481,7 @@ const styles = StyleSheet.create({
   deleteAccountText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#DC2626',
+    color: theme.danger,
   },
   // Transactions
   transactionsSection: {
@@ -1492,7 +1523,7 @@ const styles = StyleSheet.create({
   },
   denialReason: {
     fontSize: 12,
-    color: '#DC2626',
+    color: theme.danger,
     marginTop: 4,
   },
   transactionRight: {
@@ -1501,7 +1532,7 @@ const styles = StyleSheet.create({
   },
   transactionAmount: {
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: tokens.fonts.display,
   },
   statusBadge: {
     paddingHorizontal: 8,

@@ -9,7 +9,9 @@ import {
   TextInput,
 } from 'react-native';
 import { X, Plus, Trash2 } from 'lucide-react-native';
+import { Art } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
+import { tokens } from '@/constants/tokens';
 
 interface Service {
   id: string;
@@ -127,7 +129,7 @@ export function SocialMediaShareModal({
                     </View>
                   </View>
                   {service.originalRate && service.newRate && (
-                    <Text style={[styles.savings, { color: '#10B981' }]}>
+                    <Text style={[styles.savings, { color: theme.primary }]}>
                       Saves ${calculateSavings(service).toFixed(2)}/mo
                     </Text>
                   )}
@@ -137,7 +139,7 @@ export function SocialMediaShareModal({
                     onPress={() => removeService(service.id)}
                     style={styles.deleteBtn}
                   >
-                    <Trash2 color="#EF4444" size={20} />
+                    <Trash2 color={theme.danger} size={20} />
                   </TouchableOpacity>
                 )}
               </View>
@@ -154,8 +156,11 @@ export function SocialMediaShareModal({
             {hasValidServices && (
               <View style={[styles.preview, { backgroundColor: theme.background, borderColor }]}>
                 <Text style={[styles.previewTitle, { color: theme.text }]}>Preview Graphic</Text>
-                <View style={[styles.graphicContainer, { backgroundColor: '#1F2937' }]}>
-                  <Text style={styles.graphicHeader}>🎯 My Rate Check Wins</Text>
+                <View style={[styles.graphicContainer, { backgroundColor: tokens.art.forest }]}>
+                  <View style={styles.graphicBadge}>
+                    <Art name="badge-mini-rate-check" size={72} />
+                  </View>
+                  <Text style={styles.graphicHeader}>My Rate Check Wins</Text>
                   <View style={styles.servicesGrid}>
                     {services
                       .filter(s => s.name.trim() && s.originalRate && s.newRate)
@@ -182,7 +187,7 @@ export function SocialMediaShareModal({
                 </View>
 
                 <Text style={[styles.screenshotNote, { color: theme.subtext }]}>
-                  📸 Screenshot this graphic and upload as your task completion evidence.
+                  Screenshot this graphic and upload as your task completion evidence.
                 </Text>
               </View>
             )}
@@ -203,7 +208,7 @@ export function SocialMediaShareModal({
                 { backgroundColor: hasValidServices ? theme.primary : theme.subtext },
               ]}
             >
-              <Text style={styles.completeBtnText}>Done</Text>
+              <Text style={[styles.completeBtnText, { color: theme.onPrimary }]}>Done</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -234,7 +239,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontWeight: '600',
+    fontFamily: tokens.fonts.display,
   },
   content: {
     flex: 1,
@@ -263,7 +268,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
-    backgroundColor: 'rgba(59, 130, 246, 0.1)',
   },
   serviceNumberText: {
     fontSize: 16,
@@ -340,10 +344,14 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
   },
+  graphicBadge: {
+    alignItems: 'center',
+    marginBottom: 8,
+  },
   graphicHeader: {
     fontSize: 20,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: tokens.fonts.display,
+    color: tokens.art.cream,
     marginBottom: 12,
     textAlign: 'center',
   },
@@ -355,57 +363,57 @@ const styles = StyleSheet.create({
   },
   graphicService: {
     width: '48%',
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: 'rgba(252, 244, 206, 0.1)',
     borderRadius: 8,
     padding: 12,
     marginBottom: 8,
     borderLeftWidth: 3,
-    borderLeftColor: '#10B981',
+    borderLeftColor: tokens.art.sage,
   },
   graphicServiceName: {
-    color: '#FFFFFF',
+    color: tokens.art.cream,
     fontSize: 13,
     fontWeight: '600',
     marginBottom: 6,
   },
   graphicRate: {
-    color: '#FCA5A5',
+    color: tokens.art.sage,
     fontSize: 12,
     fontWeight: '600',
     marginBottom: 2,
   },
   graphicArrow: {
-    color: '#F59E0B',
+    color: tokens.art.sage,
     fontSize: 14,
     fontWeight: '700',
     marginBottom: 2,
   },
   graphicNewRate: {
-    color: '#10B981',
+    color: tokens.art.cream,
     fontSize: 14,
     fontWeight: '700',
     marginBottom: 6,
   },
   graphicSavings: {
-    color: '#FBBF24',
+    color: tokens.art.gold,
     fontSize: 11,
     fontWeight: '600',
   },
   graphicTotal: {
-    backgroundColor: '#111827',
+    backgroundColor: tokens.art.ink,
     borderRadius: 6,
     paddingVertical: 10,
     paddingHorizontal: 12,
     marginBottom: 12,
   },
   graphicTotalText: {
-    color: '#10B981',
+    color: tokens.art.gold,
     fontSize: 13,
     fontWeight: '700',
     textAlign: 'center',
   },
   graphicFooter: {
-    color: '#6B7280',
+    color: tokens.art.sage,
     fontSize: 11,
     fontStyle: 'italic',
     textAlign: 'center',
@@ -444,6 +452,6 @@ const styles = StyleSheet.create({
   completeBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tokens.art.cream,
   },
 });

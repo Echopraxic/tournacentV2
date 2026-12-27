@@ -1,22 +1,23 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   RefreshControl,
-  Image,
 } from 'react-native';
 import Animated, { SharedValue, useAnimatedStyle } from 'react-native-reanimated';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTheme } from '@/contexts/ThemeContext';
-import { ThemeColors } from '@/constants/tokens';
 import { useLeaderboardReorder } from '@/hooks/animations/useLeaderboardReorder';
+import { findLatestCompleted, getOrdinal, getSeenResult, getSharedRank, markResultSeen } from '@/lib/results';
+import { Button } from '@/components/ui/Button';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { ChallengeCompletionGraphic } from '@/components/ChallengeCompletionGraphic';
-import { Crown } from 'lucide-react-native';
+import { Art, LoadingCoin, getRankMedal } from '@/components/icons';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 interface Participant {
   id: string;
@@ -37,6 +38,8 @@ interface Participant {
 interface AnimatedRowProps {
   participant: Participant;
   isCurrentUser: boolean;
+  /** False hides the medal, such as before anyone has scored */
+  showMedal: boolean;
   totalTasks: number;
   theme: ThemeColors;
   translateY: SharedValue<number> | undefined;
@@ -47,12 +50,14 @@ interface AnimatedRowProps {
 function AnimatedParticipantRow({
   participant,
   isCurrentUser,
+  showMedal,
   totalTasks,
   theme,
   translateY,
   rankScale,
   getInitials,
 }: AnimatedRowProps) {
+  const styles = useThemedStyles(makeStyles);
   const rowStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY?.value ?? 0 }],
   }));
@@ -61,6 +66,7 @@ function AnimatedParticipantRow({
   }));
 
   const isInactive = participant.is_disqualified || !!participant.dropped_out_at;
+  const medal = isInactive || !showMedal ? null : getRankMedal(participant.rank);
 
   return (
     <Animated.View
@@ -74,8 +80,10 @@ function AnimatedParticipantRow({
     >
       <View style={styles.participantLeft}>
         <View style={styles.rankContainer}>
-          {participant.rank === 1 && !participant.is_disqualified ? (
-            <Crown color="#F59E0B" size={20} />
+          {medal ? (
+            <Animated.View style={rankPulseStyle}>
+              <Art name={medal} size={32} label={`Rank ${participant.rank}`} />
+            </Animated.View>
           ) : (
             <Animated.Text style={[styles.rankNumber, { color: theme.subtext }, rankPulseStyle]}>
               {participant.rank}
@@ -83,8 +91,8 @@ function AnimatedParticipantRow({
           )}
         </View>
 
-        <View style={[styles.avatar, { backgroundColor: '#DBEAFE' }]}>
-          <Text style={[styles.avatarText, { color: '#1D4ED8' }]}>
+        <View style={[styles.avatar, { backgroundColor: theme.surfaceRaised }]}>
+          <Text style={[styles.avatarText, { color: theme.text }]}>
             {getInitials(participant.profiles.display_name)}
           </Text>
         </View>
@@ -119,7 +127,7 @@ function AnimatedParticipantRow({
         <ProgressBar
           progress={totalTasks > 0 ? participant.completed_tasks / totalTasks : 0}
           height={4}
-          trackColor={isInactive ? '#E5E7EB' : undefined}
+          trackColor={isInactive ? theme.border : undefined}
         />
       </View>
     </Animated.View>
@@ -129,6 +137,7 @@ function AnimatedParticipantRow({
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function Leaderboard() {
+  const styles = useThemedStyles(makeStyles);
   const { user } = useAuth();
   const { theme } = useTheme();
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -139,20 +148,35 @@ export default function Leaderboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isDroppedOut, setIsDroppedOut] = useState(false);
-  const [challengeStatus, setChallengeStatus] = useState<string>('active');
-  const [challengeId, setChallengeId] = useState<string | null>(null);
-  const [showCompletionGraphic, setShowCompletionGraphic] = useState(false);
+  const [isDisqualified, setIsDisqualified] = useState(false);
+  const [challenge, setChallenge] = useState<any>(null);
+  // Challenge whose results are open. It can differ from the leaderboard's:
+  // someone may already be playing the next one when the last one ends.
+  const [resultsId, setResultsId] = useState<string | null>(null);
+  // Results closed since launch, so a refetch can't reopen them mid-save
+  const closedResults = useRef(new Set<string>());
+  const router = useRouter();
+  const { results: requestedResults } = useLocalSearchParams<{ results?: string }>();
 
   const fetchLeaderboard = async () => {
     if (!user?.id) return;
 
     try {
-      const { data: allParticipations } = await supabase
+      const { data: allParticipations, error: participationsError } = await supabase
         .from('challenge_participants')
         .select('challenge_id, challenges(*)')
         .eq('user_id', user.id)
         .is('dropped_out_at', null)
         .order('joined_at', { ascending: false });
+      if (participationsError) throw participationsError;
+
+      const latestCompleted: any = findLatestCompleted(allParticipations as any[]);
+      if (latestCompleted && !closedResults.current.has(latestCompleted.challenge_id)) {
+        const seen = await getSeenResult(user.id);
+        if (seen !== latestCompleted.challenge_id && !closedResults.current.has(latestCompleted.challenge_id)) {
+          setResultsId((open) => open ?? latestCompleted.challenge_id);
+        }
+      }
 
       let participantData: any =
         allParticipations?.find((p: any) => p.challenges?.status === 'active') || null;
@@ -174,17 +198,15 @@ export default function Leaderboard() {
         }
       }
 
+      // Nothing in progress: keep the last challenge's final leaderboard up
+      if (!participantData) participantData = latestCompleted;
+
       setIsDroppedOut(droppedOutFlag);
+      setChallenge(participantData?.challenges ?? null);
+      if (!participantData) setParticipants([]);
 
       if (participantData) {
         const cId = participantData.challenge_id;
-        setChallengeId(cId);
-        setChallengeStatus(participantData.challenges?.status || 'active');
-
-        // Show completion graphic automatically if challenge is completed
-        if (participantData.challenges?.status === 'completed' && !droppedOutFlag) {
-          setShowCompletionGraphic(true);
-        }
 
         const { data: allParticipants } = await supabase
           .from('challenge_participants')
@@ -226,7 +248,10 @@ export default function Leaderboard() {
         const droppedOut = participantsWithCounts.filter(p => p.dropped_out_at);
 
         const sortedParticipants = [...qualified, ...disqualified, ...droppedOut].map(
-          (p, index) => ({ ...p, rank: index + 1 })
+          (p, index) => ({
+            ...p,
+            rank: index < qualified.length ? getSharedRank(p.points, qualified) : index + 1,
+          })
         );
 
         setParticipants(sortedParticipants as any);
@@ -235,6 +260,7 @@ export default function Leaderboard() {
         if (currentUser) {
           setCurrentUserRank(currentUser.rank);
           setCurrentUserPoints(currentUser.points);
+          setIsDisqualified(!!currentUser.is_disqualified);
         }
       }
     } catch (error) {
@@ -245,9 +271,19 @@ export default function Leaderboard() {
     }
   };
 
+  // Home links here with the results to open
   useEffect(() => {
-    fetchLeaderboard();
-  }, [user]);
+    if (!requestedResults) return;
+    setResultsId(requestedResults);
+    router.setParams({ results: undefined });
+  }, [requestedResults]);
+
+  const closeResults = (seen: boolean) => {
+    if (!resultsId || !user) return;
+    closedResults.current.add(resultsId);
+    if (seen) markResultSeen(user.id, resultsId);
+    setResultsId(null);
+  };
 
   // Re-fetch every time this tab comes into focus so points stay in sync after
   // task completions (points are recomputed server-side by the DB trigger).
@@ -262,16 +298,11 @@ export default function Leaderboard() {
     fetchLeaderboard();
   };
 
-  const getRankOrdinal = (rank: number) => {
-    const ordinals = ['', '1st', '2nd', '3rd'];
-    return rank <= 3 ? ordinals[rank] : `${rank}th`;
-  };
-
   const getRankBannerColor = (rank: number) => {
-    if (rank === 1) return '#FCD34D';
+    if (rank === 1) return theme.gold;
     const totalQualified = participants.filter(p => !p.is_disqualified).length;
-    if (rank >= totalQualified - 1 && totalQualified > 2) return '#FCA5A5';
-    return '#E5E7EB';
+    if (rank >= totalQualified - 1 && totalQualified > 2) return theme.dangerSoft;
+    return theme.surfaceRaised;
   };
 
   const getInitials = (name: string) => {
@@ -282,8 +313,6 @@ export default function Leaderboard() {
       .toUpperCase()
       .slice(0, 2);
   };
-
-  const progressPercentage = maxPoints > 0 ? (currentUserPoints / maxPoints) * 100 : 0;
 
   // Animated reorder — hook must always be called, even before early returns
   const rowAnimations = useLeaderboardReorder(
@@ -297,25 +326,27 @@ export default function Leaderboard() {
           <Text style={[styles.headerTitle, { color: theme.text }]}>Leaderboard</Text>
         </View>
         <View style={styles.loadingContainer}>
-          <Text style={[styles.loadingText, { color: theme.subtext }]}>Loading...</Text>
+          <LoadingCoin />
         </View>
       </View>
     );
   }
 
-  // Show completion graphic if challenge is completed
-  if (showCompletionGraphic && challengeId && user?.id) {
+  if (resultsId && user?.id) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <View style={[styles.header, { backgroundColor: theme.surface }]}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Challenge Complete!</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Results</Text>
         </View>
         <ChallengeCompletionGraphic
-          challengeId={challengeId}
+          key={resultsId}
+          challengeId={resultsId}
           userId={user.id}
-          userRank={currentUserRank}
-          totalParticipants={participants.length}
-          onClose={() => setShowCompletionGraphic(false)}
+          onClose={closeResults}
+          onOpenWallet={() => {
+            closeResults(true);
+            router.push('/(tabs)/wallet');
+          }}
         />
       </View>
     );
@@ -328,11 +359,7 @@ export default function Leaderboard() {
           <Text style={[styles.headerTitle, { color: theme.text }]}>Leaderboard</Text>
         </View>
         <View style={styles.emptyContainer}>
-          <Image
-            source={require('../../assets/images/trophy_icon.png')}
-            style={styles.emptyIcon}
-            resizeMode="contain"
-          />
+          <Art name="trophy-lg" size={128} />
           <Text style={[styles.emptyTitle, { color: theme.text }]}>No Active Challenge</Text>
           <Text style={[styles.emptyText, { color: theme.subtext }]}>
             Join a challenge to compete on the leaderboard
@@ -342,22 +369,49 @@ export default function Leaderboard() {
     );
   }
 
+  const isFinal = challenge?.status === 'completed';
+  const isFinalSolo = isFinal && challenge.challenge_type === 'solo';
+  // Everyone ties at 0 when a challenge starts, and that isn't a lead worth gold
+  const hasNoPoints = !isFinal && currentUserPoints === 0;
+  const showsRank = !isDroppedOut && !isDisqualified && !isFinalSolo && !hasNoPoints;
+  const bannerMedal = showsRank ? getRankMedal(currentUserRank) : null;
+  const isTied = participants.filter(
+    (p) => !p.is_disqualified && !p.dropped_out_at && p.rank === currentUserRank
+  ).length > 1;
+
+  let bannerColor: string = theme.surfaceRaised;
+  if (showsRank && currentUserRank === 1) bannerColor = theme.gold;
+  else if (showsRank && !isFinal) bannerColor = getRankBannerColor(currentUserRank);
+
+  const place = getOrdinal(currentUserRank);
+  const bannerText = isDroppedOut
+    ? 'You dropped out of this challenge'
+    : isDisqualified
+      ? 'You were disqualified'
+      : isFinalSolo
+        ? 'Challenge complete'
+        : isFinal
+          ? `You ${isTied ? 'tied for' : 'finished'} ${place}`
+          : hasNoPoints
+            ? 'No points yet'
+          : isTied
+            ? `You're tied for ${place}`
+            : `You're in ${place} place`;
   const completedByCurrentUser = participants.find(p => p.user_id === user?.id)?.completed_tasks ?? 0;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { backgroundColor: theme.surface }]}>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Leaderboard</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>
+          {isFinal ? 'Final Leaderboard' : 'Leaderboard'}
+        </Text>
+        {isFinal && <Text style={styles.headerSubtitle}>{challenge.name}</Text>}
       </View>
 
-      <View
-        style={[
-          styles.rankBanner,
-          { backgroundColor: isDroppedOut ? '#F3F4F6' : getRankBannerColor(currentUserRank) },
-        ]}
-      >
-        <Text style={[styles.rankBannerText, { color: theme.text }]}>
-          {isDroppedOut ? 'You dropped out of this challenge' : `You're in ${getRankOrdinal(currentUserRank)} place`}
+      <View style={[styles.rankBanner, { backgroundColor: bannerColor }]}>
+        {bannerMedal && <Art name={bannerMedal} size={36} />}
+        <Text style={[styles.rankBannerText, { color: showsRank && currentUserRank === 1 ? theme.onGold : theme.text }]}>
+          {bannerText}
         </Text>
       </View>
 
@@ -373,6 +427,9 @@ export default function Leaderboard() {
               {completedByCurrentUser} of {totalTasks} tasks completed
             </Text>
           </View>
+          {isFinal && (
+            <Button title="See Your Results" variant="secondary" onPress={() => setResultsId(challenge.id)} />
+          )}
         </View>
       )}
 
@@ -390,6 +447,7 @@ export default function Leaderboard() {
               key={participant.id}
               participant={participant}
               isCurrentUser={participant.user_id === user?.id}
+              showMedal={isFinal || participant.points > 0}
               totalTasks={totalTasks}
               theme={theme}
               translateY={anim?.translateY}
@@ -403,25 +461,32 @@ export default function Leaderboard() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
   },
   header: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     paddingTop: 60,
     paddingBottom: 16,
     paddingHorizontal: 24,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
   },
   headerTitle: {
     fontSize: 28,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
+  },
+  headerSubtitle: {
+    fontSize: 15,
+    color: theme.subtext,
+    marginTop: 4,
   },
   rankBanner: {
+    flexDirection: 'row',
+    gap: 12,
     paddingVertical: 20,
     paddingHorizontal: 24,
     alignItems: 'center',
@@ -429,15 +494,15 @@ const styles = StyleSheet.create({
   },
   rankBannerText: {
     fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   statsSection: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     padding: 24,
     gap: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
   },
   pointsDisplay: {
     alignItems: 'center',
@@ -445,12 +510,12 @@ const styles = StyleSheet.create({
   },
   pointsValue: {
     fontSize: 48,
-    fontWeight: '700',
-    color: '#10B981',
+    fontFamily: tokens.fonts.display,
+    color: theme.primary,
   },
   pointsLabel: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.subtext,
   },
   progressSection: {
     gap: 12,
@@ -462,15 +527,15 @@ const styles = StyleSheet.create({
   },
   progressSegment: {
     flex: 1,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.border,
     borderRadius: 2,
   },
   progressSegmentCompleted: {
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
   },
   progressText: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
     textAlign: 'center',
   },
   scrollView: {
@@ -485,35 +550,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  loadingText: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 32,
   },
-  emptyIcon: {
-    width: 120,
-    height: 120,
-    marginBottom: 8,
-  },
   emptyTitle: {
     fontSize: 24,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
     marginTop: 16,
     marginBottom: 8,
   },
   emptyText: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.subtext,
     textAlign: 'center',
   },
   participantCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 16,
     flexDirection: 'row',
@@ -526,12 +582,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   participantCardHighlight: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: theme.primarySoft,
     borderWidth: 2,
-    borderColor: '#10B981',
+    borderColor: theme.primary,
   },
   participantCardDisqualified: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
     opacity: 0.7,
   },
   participantLeft: {
@@ -546,21 +602,21 @@ const styles = StyleSheet.create({
   },
   rankNumber: {
     fontSize: 18,
-    fontWeight: '700',
-    color: '#6B7280',
+    fontFamily: tokens.fonts.display,
+    color: theme.subtext,
   },
   avatar: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#1D4ED8',
+    color: theme.text,
   },
   participantInfo: {
     gap: 4,
@@ -569,13 +625,13 @@ const styles = StyleSheet.create({
   participantName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#111827',
+    color: theme.text,
   },
   participantNameDisqualified: {
-    color: '#6B7280',
+    color: theme.subtext,
   },
   disqualifiedBadge: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: theme.dangerSoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
@@ -584,10 +640,10 @@ const styles = StyleSheet.create({
   disqualifiedText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#DC2626',
+    color: theme.danger,
   },
   droppedOutBadge: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
@@ -596,7 +652,7 @@ const styles = StyleSheet.create({
   droppedOutText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#6B7280',
+    color: theme.subtext,
   },
   participantRight: {
     alignItems: 'flex-end',
@@ -605,24 +661,24 @@ const styles = StyleSheet.create({
   },
   participantPoints: {
     fontSize: 18,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   participantPointsDisqualified: {
-    color: '#6B7280',
+    color: theme.subtext,
   },
   miniProgressBar: {
     width: 80,
     height: 4,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.border,
     borderRadius: 2,
     overflow: 'hidden',
   },
   miniProgressFill: {
     height: '100%',
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
   },
   miniProgressFillDisqualified: {
-    backgroundColor: '#9CA3AF',
+    backgroundColor: theme.borderStrong,
   },
 });

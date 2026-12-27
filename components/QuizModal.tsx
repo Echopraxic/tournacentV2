@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { QUIZZES, scoreToProfile, type QuizDefinition } from '@/lib/quizzes';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -43,6 +45,8 @@ export function QuizModal({
   onClose,
   onComplete,
 }: QuizModalProps) {
+  const { mode } = useTheme();
+  const s = useThemedStyles(makeStyles);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -176,9 +180,9 @@ export function QuizModal({
 
               {/* Profile result — appears once all questions are answered */}
               {profile && (
-                <View style={[s.profileCard, { borderColor: profile.color }]}>
+                <View style={[s.profileCard, { borderColor: tokens.task[mode][profile.color] }]}>
                   <Text style={s.profileHeading}>Your Investment Profile</Text>
-                  <View style={[s.profileBadge, { backgroundColor: profile.color }]}>
+                  <View style={[s.profileBadge, { backgroundColor: tokens.task[mode][profile.color] }]}>
                     <Text style={s.profileBadgeText}>{profile.label}</Text>
                   </View>
                   <Text style={s.profileScore}>Score: {totalScore} / {quiz.questions.length * 4}</Text>
@@ -215,14 +219,14 @@ export function QuizModal({
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '95%',
@@ -231,17 +235,17 @@ const s = StyleSheet.create({
     padding: 24,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
     gap: 6,
   },
   headerTitle: {
     fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
   },
   headerDesc: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
     lineHeight: 20,
   },
   progressRow: {
@@ -253,19 +257,19 @@ const s = StyleSheet.create({
   progressTrack: {
     flex: 1,
     height: 6,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.border,
     borderRadius: 3,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     borderRadius: 3,
   },
   progressLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#6B7280',
+    color: theme.subtext,
     width: 36,
     textAlign: 'right',
   },
@@ -276,24 +280,24 @@ const s = StyleSheet.create({
     paddingBottom: 40,
   },
   questionCard: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     gap: 12,
   },
   questionNumber: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#9CA3AF',
+    color: theme.subtext,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   questionText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#111827',
+    color: theme.text,
     lineHeight: 22,
   },
   choiceList: {
@@ -303,42 +307,42 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderWidth: 1.5,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     borderRadius: 10,
     padding: 12,
   },
   choiceBtnSelected: {
-    borderColor: '#10B981',
-    backgroundColor: '#F0FDF4',
+    borderColor: theme.primary,
+    backgroundColor: theme.primarySoft,
   },
   choiceRadio: {
     width: 20,
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#D1D5DB',
+    borderColor: theme.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
   choiceRadioSelected: {
-    borderColor: '#10B981',
+    borderColor: theme.primary,
   },
   choiceRadioDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
   },
   choiceText: {
     fontSize: 14,
-    color: '#374151',
+    color: theme.text,
     flex: 1,
     lineHeight: 20,
   },
   choiceTextSelected: {
-    color: '#065F46',
+    color: theme.primary,
     fontWeight: '600',
   },
   profileCard: {
@@ -351,7 +355,7 @@ const s = StyleSheet.create({
   profileHeading: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#374151',
+    color: theme.text,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -363,25 +367,25 @@ const s = StyleSheet.create({
   profileBadgeText: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: theme.onPrimary,
     letterSpacing: 0.3,
   },
   profileScore: {
     fontSize: 13,
-    color: '#6B7280',
+    color: theme.subtext,
     fontWeight: '600',
   },
   profileDescription: {
     fontSize: 14,
-    color: '#374151',
+    color: theme.text,
     lineHeight: 21,
     textAlign: 'center',
   },
   errorText: {
     fontSize: 13,
-    color: '#EF4444',
+    color: theme.danger,
     textAlign: 'center',
-    backgroundColor: '#FEE2E2',
+    backgroundColor: theme.dangerSoft,
     padding: 10,
     borderRadius: 8,
   },
@@ -394,19 +398,19 @@ const s = StyleSheet.create({
     flex: 1,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
     alignItems: 'center',
   },
   cancelBtnText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   submitBtn: {
     flex: 2,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     alignItems: 'center',
   },
   submitBtnDisabled: {
@@ -415,6 +419,6 @@ const s = StyleSheet.create({
   submitBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: theme.onPrimary,
   },
 });

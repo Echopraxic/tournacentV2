@@ -1,9 +1,13 @@
 import { useEffect } from 'react';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { LoadingCoin } from '@/components/icons';
+import { useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/tokens';
 
 export default function Index() {
+  const styles = useThemedStyles(makeStyles);
   const { session, loading } = useAuth();
   const router = useRouter();
 
@@ -19,16 +23,16 @@ export default function Index() {
 
   return (
     <View style={styles.container}>
-      <ActivityIndicator size="large" color="#10B981" />
+      <LoadingCoin />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.background,
   },
 });

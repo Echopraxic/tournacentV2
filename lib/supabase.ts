@@ -6,8 +6,8 @@ import { Platform } from 'react-native';
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
 
-// Custom storage implementation for React Native
-const ExpoSecureStoreAdapter = {
+// Small on-device storage: SecureStore on phones, localStorage on web
+export const deviceStorage = {
   getItem: (key: string) => {
     if (Platform.OS === 'web') {
       return Promise.resolve(localStorage.getItem(key));
@@ -32,7 +32,7 @@ const ExpoSecureStoreAdapter = {
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
-    storage: ExpoSecureStoreAdapter as any,
+    storage: deviceStorage as any,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import type { PlaidMetadata } from '@/lib/plaid';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 interface PlaidLinkProps {
   linkToken: string;
@@ -56,7 +58,7 @@ function escapeLinkToken(token: string): string {
  * their versioned CDN endpoint. Request hashes from Plaid support, or implement
  * certificate pinning as an alternative integrity check.
  */
-function buildPlaidHtml(linkToken: string): string {
+function buildPlaidHtml(linkToken: string, theme: ThemeColors): string {
   const escaped = escapeLinkToken(linkToken);
 
   return `<!DOCTYPE html>
@@ -67,11 +69,11 @@ function buildPlaidHtml(linkToken: string): string {
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'none'; script-src 'unsafe-inline' https://cdn.plaid.com; style-src 'unsafe-inline'; img-src https:; font-src https:; connect-src https:;">
   <style>
-    body { margin: 0; padding: 0; background: #ffffff; font-family: -apple-system, sans-serif; }
+    body { margin: 0; padding: 0; background: ${theme.background}; font-family: -apple-system, sans-serif; }
     .status { display: flex; flex-direction: column; align-items: center; justify-content: center;
-              height: 100vh; color: #6B7280; gap: 12px; }
-    .spinner { width: 36px; height: 36px; border: 3px solid #E5E7EB;
-               border-top-color: #10B981; border-radius: 50%; animation: spin 0.8s linear infinite; }
+              height: 100vh; color: ${theme.subtext}; gap: 12px; }
+    .spinner { width: 36px; height: 36px; border: 3px solid ${theme.border};
+               border-top-color: ${theme.primary}; border-radius: 50%; animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
@@ -123,6 +125,8 @@ function buildPlaidHtml(linkToken: string): string {
 }
 
 export function PlaidLink({ linkToken, linkTokenExpiry, onSuccess, onExit }: PlaidLinkProps) {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [loading, setLoading] = useState(true);
 
   // Reject expired link tokens before the WebView renders.
@@ -183,12 +187,12 @@ export function PlaidLink({ linkToken, linkTokenExpiry, onSuccess, onExit }: Pla
     <View style={styles.container}>
       {loading && (
         <View style={styles.loadingOverlay}>
-          <ActivityIndicator size="large" color="#10B981" />
+          <ActivityIndicator size="large" color={theme.primary} />
           <Text style={styles.loadingText}>Loading Plaid...</Text>
         </View>
       )}
       <WebView
-        source={{ html: buildPlaidHtml(linkToken) }}
+        source={{ html: buildPlaidHtml(linkToken, theme) }}
         onMessage={handleMessage}
         onLoadEnd={() => setLoading(false)}
         onError={(syntheticEvent) => {
@@ -213,7 +217,7 @@ export function PlaidLink({ linkToken, linkTokenExpiry, onSuccess, onExit }: Pla
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -221,13 +225,13 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: theme.background,
     zIndex: 10,
     gap: 12,
   },
   loadingText: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.subtext,
   },
   webview: {
     flex: 1,
@@ -241,25 +245,25 @@ const styles = StyleSheet.create({
   },
   webUnsupportedTitle: {
     fontSize: 18,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
     textAlign: 'center',
   },
   webUnsupportedText: {
     fontSize: 14,
-    color: '#6B7280',
+    color: theme.subtext,
     textAlign: 'center',
     lineHeight: 22,
   },
   closeBtn: {
     marginTop: 8,
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
   },
   closeBtnText: {
-    color: '#ffffff',
+    color: theme.onPrimary,
     fontSize: 16,
     fontWeight: '600',
   },

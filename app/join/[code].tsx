@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  ActivityIndicator,
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
@@ -11,6 +10,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { Clock, DollarSign, Users } from 'lucide-react-native';
+import { Art, Glyph, LoadingCoin, getChallengeBadge } from '@/components/icons';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 interface ChallengePreview {
   id: string;
@@ -26,6 +28,8 @@ interface ChallengePreview {
 }
 
 export default function JoinScreen() {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { code } = useLocalSearchParams<{ code: string }>();
   const { user } = useAuth();
   const router = useRouter();
@@ -158,10 +162,12 @@ export default function JoinScreen() {
     return false;
   };
 
+  const badge = getChallengeBadge(challenge?.name);
+
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#10B981" />
+        <LoadingCoin />
       </View>
     );
   }
@@ -169,7 +175,7 @@ export default function JoinScreen() {
   if (error) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.errorEmoji}>🔗</Text>
+        <Art name="error-lg" size={128} />
         <Text style={styles.errorTitle}>Invalid Link</Text>
         <Text style={styles.errorText}>{error}</Text>
         <TouchableOpacity style={styles.primaryButton} onPress={() => router.replace('/(auth)/login')}>
@@ -186,23 +192,24 @@ export default function JoinScreen() {
           <Text style={styles.badgeText}>GROUP CHALLENGE</Text>
         </View>
 
+        {badge && <Art name={badge} size={88} />}
         <Text style={styles.challengeName}>{challenge?.name}</Text>
 
         <View style={styles.statsRow}>
           <View style={styles.stat}>
-            <Clock size={20} color="#6B7280" />
+            <Clock size={20} color={theme.subtext} />
             <Text style={styles.statValue}>{challenge?.duration_days}</Text>
             <Text style={styles.statLabel}>days</Text>
           </View>
           <View style={styles.stat}>
-            <DollarSign size={20} color="#6B7280" />
+            <DollarSign size={20} color={theme.subtext} />
             <Text style={styles.statValue}>
               ${Number(challenge?.buy_in_amount ?? 0).toFixed(2)}
             </Text>
             <Text style={styles.statLabel}>buy-in</Text>
           </View>
           <View style={styles.stat}>
-            <Users size={20} color="#6B7280" />
+            <Users size={20} color={theme.subtext} />
             <Text style={styles.statValue}>3+</Text>
             <Text style={styles.statLabel}>players</Text>
           </View>
@@ -215,8 +222,9 @@ export default function JoinScreen() {
 
         {challenge?.status === 'pending' && (
           <View style={styles.infoBox}>
+            <Glyph name="clock-sm" color={theme.text} />
             <Text style={styles.infoText}>
-              ⏰ {hoursUntil(challenge.pending_expires_at)}h left to recruit players before this
+              {hoursUntil(challenge.pending_expires_at)}h left to recruit players before this
               challenge auto-cancels
             </Text>
           </View>
@@ -224,8 +232,9 @@ export default function JoinScreen() {
 
         {challenge?.status === 'active' && challenge.join_deadline && (
           <View style={styles.infoBox}>
+            <Glyph name="clock-sm" color={theme.text} />
             <Text style={styles.infoText}>
-              🏃 Challenge is live! {hoursUntil(challenge.join_deadline)}h left to join
+              Challenge is live! {hoursUntil(challenge.join_deadline)}h left to join
             </Text>
           </View>
         )}
@@ -339,91 +348,94 @@ export default function JoinScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   centered: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
     gap: 12,
   },
   container: {
     flexGrow: 1,
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.background,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.surface,
     borderRadius: 20,
     padding: 24,
     gap: 20,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
   },
   badge: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: theme.primarySoft,
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 20,
     alignSelf: 'flex-start',
   },
-  badgeText: { fontSize: 11, fontWeight: '700', color: '#059669', letterSpacing: 1 },
-  challengeName: { fontSize: 26, fontWeight: '800', color: '#111827' },
+  badgeText: { fontSize: 11, fontWeight: '700', color: theme.primary, letterSpacing: 1 },
+  challengeName: { fontSize: 26, fontFamily: tokens.fonts.display, color: theme.text },
   statsRow: { flexDirection: 'row', justifyContent: 'space-around' },
   stat: { alignItems: 'center', gap: 4 },
-  statValue: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  statLabel: { fontSize: 12, color: '#6B7280' },
+  statValue: { fontSize: 20, fontFamily: tokens.fonts.display, color: theme.text },
+  statLabel: { fontSize: 12, color: theme.subtext },
   codeRow: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
     gap: 4,
     borderWidth: 2,
-    borderColor: '#10B981',
+    borderColor: theme.primary,
   },
-  codeLabel: { fontSize: 11, color: '#6B7280', fontWeight: '600', textTransform: 'uppercase' },
-  codeValue: { fontSize: 28, fontWeight: '800', color: '#111827', letterSpacing: 3 },
+  codeLabel: { fontSize: 11, color: theme.subtext, fontWeight: '600', textTransform: 'uppercase' },
+  codeValue: { fontSize: 28, fontWeight: '800', color: theme.text, letterSpacing: 3 },
   infoBox: {
-    backgroundColor: '#FEF3C7',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: theme.surfaceRaised,
     borderRadius: 10,
     padding: 12,
   },
-  infoText: { fontSize: 13, color: '#92400E', lineHeight: 18 },
-  authPrompt: { fontSize: 14, color: '#6B7280', textAlign: 'center', lineHeight: 20 },
+  infoText: { flex: 1, fontSize: 13, color: theme.text, lineHeight: 18 },
+  authPrompt: { fontSize: 14, color: theme.subtext, textAlign: 'center', lineHeight: 20 },
   primaryButton: {
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     borderRadius: 12,
     paddingVertical: 16,
+    paddingHorizontal: 24,
     alignItems: 'center',
   },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  primaryButtonText: { color: theme.onPrimary, fontSize: 16, fontWeight: '700' },
   secondaryButton: {
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: theme.borderStrong,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
   },
-  secondaryButtonText: { color: '#374151', fontSize: 15, fontWeight: '600' },
+  secondaryButtonText: { color: theme.text, fontSize: 15, fontWeight: '600' },
   buttonDisabled: { opacity: 0.5 },
   joinedBadge: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: theme.primarySoft,
     borderRadius: 10,
     padding: 14,
     alignItems: 'center',
   },
-  joinedText: { fontSize: 14, color: '#059669', fontWeight: '600' },
+  joinedText: { fontSize: 14, color: theme.primary, fontWeight: '600' },
   closedBadge: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
     borderRadius: 10,
     padding: 14,
     alignItems: 'center',
   },
-  closedText: { fontSize: 13, color: '#6B7280', textAlign: 'center' },
-  errorEmoji: { fontSize: 48 },
-  errorTitle: { fontSize: 22, fontWeight: '700', color: '#111827' },
-  errorText: { fontSize: 14, color: '#6B7280', textAlign: 'center', lineHeight: 20 },
+  closedText: { fontSize: 13, color: theme.subtext, textAlign: 'center' },
+  errorTitle: { fontSize: 22, fontFamily: tokens.fonts.display, color: theme.text },
+  errorText: { fontSize: 14, color: theme.subtext, textAlign: 'center', lineHeight: 20 },
 });

@@ -8,7 +8,6 @@ import {
   Share,
   Platform,
   TouchableOpacity,
-  Image,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -19,11 +18,13 @@ import Animated, {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTheme } from '@/contexts/ThemeContext';
+import { findLatestCompleted } from '@/lib/results';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { tokens } from '@/constants/tokens';
 import { Trophy, Target, Clock, Share2, Sun, Moon } from 'lucide-react-native';
+import { Art, LoadingCoin, getChallengeBadge, getRankMedal } from '@/components/icons';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 const APP_STORE_URL = 'https://apps.apple.com/app/tournacent/id000000000'; // placeholder
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.tournacent'; // placeholder
@@ -56,6 +57,7 @@ interface Task {
 }
 
 export default function Home() {
+  const styles = useThemedStyles(makeStyles);
   const { user } = useAuth();
   const { theme, mode, setMode } = useTheme();
   const router = useRouter();
@@ -69,6 +71,7 @@ export default function Home() {
   const [feedback, setFeedback] = useState<{ message: string; isError: boolean } | null>(null);
   const [showDropWarning, setShowDropWarning] = useState(false);
   const [droppingOut, setDroppingOut] = useState(false);
+  const [lastResultsId, setLastResultsId] = useState<string | null>(null);
   const [pendingPlayerCount, setPendingPlayerCount] = useState(0);
 
   // Animated prize pool counter
@@ -101,12 +104,16 @@ export default function Home() {
     if (!user) return;
 
     try {
-      const { data: allParticipations } = await supabase
+      const { data: allParticipations, error } = await supabase
         .from('challenge_participants')
         .select('challenge_id, points, rank, payment_status, challenges(*)')
         .eq('user_id', user.id)
         .is('dropped_out_at', null)
         .order('joined_at', { ascending: false });
+
+      if (error) throw error;
+
+      setLastResultsId((findLatestCompleted(allParticipations as any[]) as any)?.challenge_id ?? null);
 
       const participantData =
         allParticipations?.find((p: any) => p.challenges?.status === 'pending') ||
@@ -154,6 +161,8 @@ export default function Home() {
           .maybeSingle();
 
         setHighestTask(tasksData);
+      } else {
+        setChallenge(null);
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -227,15 +236,18 @@ export default function Home() {
   };
 
   const getRankColor = (rank: number) => {
-    if (rank === 1) return '#FCD34D';
-    if (rank >= participantCount - 1) return '#FCA5A5';
-    return '#E5E7EB';
+    if (rank === 1) return theme.gold;
+    if (rank >= participantCount - 1) return theme.dangerSoft;
+    return theme.surfaceRaised;
   };
 
   const getRankText = (rank: number) => {
     const ordinals = ['', '1st', '2nd', '3rd'];
     return rank <= 3 ? ordinals[rank] : `${rank}th`;
   };
+
+  const badge = getChallengeBadge(challenge?.name);
+  const medal = getRankMedal(participant?.rank || 1);
 
   const ThemeToggle = () => (
     <TouchableOpacity onPress={() => setMode(mode === 'light' ? 'dark' : 'light')} hitSlop={12}>
@@ -253,7 +265,7 @@ export default function Home() {
           <ThemeToggle />
         </View>
         <View style={styles.loadingContainer}>
-          <Text style={[styles.loadingText, { color: theme.subtext }]}>Loading...</Text>
+          <LoadingCoin />
         </View>
       </View>
     );
@@ -267,11 +279,7 @@ export default function Home() {
           <ThemeToggle />
         </View>
         <View style={styles.emptyContainer}>
-          <Image
-            source={require('../../assets/images/trophy_icon.png')}
-            style={styles.emptyIcon}
-            resizeMode="contain"
-          />
+          <Art name="trophy-lg" size={128} />
           <Text style={[styles.emptyTitle, { color: theme.text }]}>No Active Challenge</Text>
           <Text style={[styles.emptyText, { color: theme.subtext }]}>
             Join or create a challenge to get started
@@ -282,6 +290,14 @@ export default function Home() {
             onPress={() => router.push('/(tabs)/browse')}
             style={styles.browseButton}
           />
+          {lastResultsId && (
+            <Button
+              title="See Your Last Results"
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/(tabs)/leaderboard', params: { results: lastResultsId } })}
+              style={[styles.browseButton, styles.resultsButton]}
+            />
+          )}
         </View>
       </View>
     );
@@ -302,11 +318,9 @@ export default function Home() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
           <Card>
-            <Image
-              source={require('../../assets/images/waiting_users_icon.png')}
-              style={styles.pendingIcon}
-              resizeMode="contain"
-            />
+            <View style={styles.pendingIcon}>
+              <Art name="waiting-lg" size={112} />
+            </View>
             <Text style={[styles.pendingTitle, { color: theme.text }]}>Waiting for Players</Text>
             <Text style={[styles.pendingName, { color: theme.subtext }]}>{challenge.name}</Text>
 
@@ -381,14 +395,14 @@ export default function Home() {
           <ThemeToggle />
         </View>
         <View style={styles.emptyContainer}>
-          <Text style={styles.buyinEmoji}>💸</Text>
+          <Art name="buy-in-lg" size={128} />
           <Text style={[styles.emptyTitle, { color: theme.text }]}>Buy-In Required</Text>
           <Text style={[styles.buyinChallengeName, { color: theme.text }]}>{challenge.name}</Text>
           <Text style={[styles.emptyText, { color: theme.subtext }]}>
             Your challenge is live! Complete your buy-in to secure your spot.
           </Text>
-          <View style={[styles.buyinDeadline, { backgroundColor: '#FEF3C7' }]}>
-            <Clock size={16} color="#D97706" />
+          <View style={[styles.buyinDeadline, { backgroundColor: theme.surfaceRaised }]}>
+            <Clock size={16} color={theme.text} />
             <Text style={styles.buyinDeadlineText}>
               {hoursLeft > 0 ? `${hoursLeft} hours left to pay` : 'Buy-in window has closed'}
             </Text>
@@ -434,7 +448,7 @@ export default function Home() {
       {feedback && (
         <View style={[
           styles.feedbackBanner,
-          { backgroundColor: feedback.isError ? '#FEE2E2' : '#D1FAE5' },
+          { backgroundColor: feedback.isError ? theme.dangerSoft : theme.primarySoft },
         ]}>
           <Text style={[styles.feedbackText, { color: theme.text }]}>{feedback.message}</Text>
         </View>
@@ -447,15 +461,17 @@ export default function Home() {
       >
         <Card>
           <View style={styles.challengeHeader}>
+            {badge && <Art name={badge} size={48} />}
             <Text style={[styles.challengeName, { color: theme.text }]}>{challenge.name}</Text>
-            <View style={[styles.statusBadge, { backgroundColor: '#D1FAE5' }]}>
-              <Text style={[styles.statusText, { color: '#059669' }]}>ACTIVE</Text>
+            <View style={[styles.statusBadge, { backgroundColor: theme.primarySoft }]}>
+              <Text style={[styles.statusText, { color: theme.primary }]}>ACTIVE</Text>
             </View>
           </View>
 
           <View style={styles.prizeSection}>
+            <Art name="coin-stack-lg" size={88} />
             <Text style={[styles.prizeLabel, { color: theme.subtext }]}>Prize Pool</Text>
-            <Text style={[styles.prizeAmount, { color: theme.primary }]}>${displayedPrize}</Text>
+            <Text style={[styles.prizeAmount, { color: theme.goldInk }]}>${displayedPrize}</Text>
           </View>
 
           <View style={styles.statsRow}>
@@ -464,13 +480,13 @@ export default function Home() {
               <Text style={[styles.statValue, { color: theme.text }]}>{daysRemaining}</Text>
               <Text style={[styles.statLabel, { color: theme.subtext }]}>days left</Text>
             </View>
-            <View style={[styles.divider, { backgroundColor: '#E5E7EB' }]} />
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
             <View style={styles.statItem}>
               <Trophy color={theme.subtext} size={20} />
               <Text style={[styles.statValue, { color: theme.text }]}>{participantCount}</Text>
               <Text style={[styles.statLabel, { color: theme.subtext }]}>players</Text>
             </View>
-            <View style={[styles.divider, { backgroundColor: '#E5E7EB' }]} />
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
             <View style={styles.statItem}>
               <Target color={theme.subtext} size={20} />
               <Text style={[styles.statValue, { color: theme.text }]}>{participant?.points || 0}</Text>
@@ -490,7 +506,7 @@ export default function Home() {
           <Card style={styles.warningCard}>
             <Text style={[styles.warningTitle, { color: theme.danger }]}>Are you sure?</Text>
             <Text style={[styles.warningBody, { color: theme.text }]}>
-              Dropping out is permanent. Your buy-in will remain in the prize pool. You will not receive a refund.
+              Dropping out is permanent. Your buy-in stays in the prize pool, and you only get it back if nobody qualifies to win.
             </Text>
             <View style={styles.warningActions}>
               <Button title="Stay In" variant="secondary" onPress={() => setShowDropWarning(false)} style={styles.flex1} />
@@ -503,8 +519,8 @@ export default function Home() {
           <Card>
             <View style={styles.taskHeader}>
               <Text style={[styles.taskLabel, { color: theme.subtext }]}>Highest Value Task</Text>
-              <View style={[styles.pointsBadge, { backgroundColor: '#DBEAFE' }]}>
-                <Text style={[styles.pointsText, { color: '#1D4ED8' }]}>{highestTask.points} pts</Text>
+              <View style={[styles.pointsBadge, { backgroundColor: theme.surfaceRaised }]}>
+                <Text style={[styles.pointsText, { color: theme.text }]}>{highestTask.points} pts</Text>
               </View>
             </View>
             <Text style={[styles.taskTitle, { color: theme.text }]}>{highestTask.title}</Text>
@@ -523,8 +539,9 @@ export default function Home() {
             { backgroundColor: getRankColor(participant?.rank || 1) },
           ]}
         >
+          {medal && <Art name={medal} size={44} />}
           <Text
-            style={[styles.rankText, { color: theme.text }]}
+            style={[styles.rankText, { color: participant?.rank === 1 || !participant?.rank ? theme.onGold : theme.text }]}
             onPress={() => router.push('/(tabs)/leaderboard')}
           >
             You're in {getRankText(participant?.rank || 1)} place
@@ -535,39 +552,38 @@ export default function Home() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   container: { flex: 1 },
   header: {
     paddingTop: 60,
     paddingBottom: 16,
     paddingHorizontal: 24,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: theme.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  headerTitle: { fontSize: 28, fontWeight: '700' },
+  headerTitle: { fontSize: 28, fontFamily: tokens.fonts.display },
   feedbackBanner: { padding: 12, alignItems: 'center' },
   feedbackText: { fontSize: 14, fontWeight: '600' },
   scrollView: { flex: 1 },
   content: { padding: 16, gap: 16 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { fontSize: 16 },
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
-  emptyIcon: { width: 120, height: 120, marginBottom: 8 },
-  emptyTitle: { fontSize: 24, fontWeight: '700', marginTop: 16, marginBottom: 8 },
+  emptyTitle: { fontSize: 24, fontFamily: tokens.fonts.display, marginTop: 16, marginBottom: 8 },
   emptyText: { fontSize: 16, textAlign: 'center', marginBottom: 24 },
   browseButton: { width: '100%' },
+  resultsButton: { marginTop: 12 },
   fullWidth: { width: '100%' },
   flex1: { flex: 1 },
   // Pending state
-  pendingIcon: { width: 80, height: 80, alignSelf: 'center', marginBottom: 8 },
-  pendingTitle: { fontSize: 22, fontWeight: '700', textAlign: 'center' },
+  pendingIcon: { alignSelf: 'center', marginBottom: 8 },
+  pendingTitle: { fontSize: 22, fontFamily: tokens.fonts.display, textAlign: 'center' },
   pendingName: { fontSize: 15, textAlign: 'center' },
   pendingStats: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginVertical: 8 },
   pendingStat: { alignItems: 'center' },
-  pendingStatValue: { fontSize: 36, fontWeight: '800' },
+  pendingStatValue: { fontSize: 36, fontFamily: tokens.fonts.display },
   pendingStatLabel: { fontSize: 12 },
   pendingStatSep: { fontSize: 28, fontWeight: '300' },
   codeBox: {
@@ -576,52 +592,51 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     alignItems: 'center',
     borderWidth: 2,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: theme.surfaceRaised,
     width: '100%',
     marginVertical: 4,
   },
   codeLabel: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', marginBottom: 4 },
   codeValue: { fontSize: 28, fontWeight: '800', letterSpacing: 3 },
-  pendingExpiry: { fontSize: 12, textAlign: 'center' },
+  pendingExpiry: { fontSize: 12, textAlign: 'center', marginVertical: 10 },
   // Buy-in state
-  buyinEmoji: { fontSize: 56, marginBottom: 8 },
-  buyinChallengeName: { fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: -8 },
+  buyinChallengeName: { fontSize: 18, fontFamily: tokens.fonts.display, textAlign: 'center', marginTop: -8 },
   buyinDeadline: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, marginBottom: 8,
   },
-  buyinDeadlineText: { fontSize: 13, color: '#D97706', fontWeight: '600' },
+  buyinDeadlineText: { fontSize: 13, color: theme.text, fontWeight: '600' },
   // Active challenge
-  challengeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  challengeName: { fontSize: 20, fontWeight: '700', flex: 1 },
+  challengeHeader: { flexDirection: 'row', gap: 12, justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  challengeName: { fontSize: 20, fontFamily: tokens.fonts.display, flex: 1 },
   statusBadge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 },
   statusText: { fontSize: 12, fontWeight: '600' },
   prizeSection: {
     alignItems: 'center', paddingVertical: 20,
-    borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#E5E7EB', marginBottom: 20,
+    borderTopWidth: 1, borderBottomWidth: 1, borderColor: theme.border, marginBottom: 20,
   },
   prizeLabel: { fontSize: 14, marginBottom: 8 },
-  prizeAmount: { fontSize: 48, fontWeight: '700' },
+  prizeAmount: { fontSize: 48, fontFamily: tokens.fonts.display },
   statsRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   statItem: { alignItems: 'center', flex: 1, gap: 4 },
-  statValue: { fontSize: 24, fontWeight: '700' },
+  statValue: { fontSize: 24, fontFamily: tokens.fonts.display },
   statLabel: { fontSize: 12 },
   divider: { width: 1, height: 40 },
   taskHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   taskLabel: { fontSize: 14, fontWeight: '600' },
   pointsBadge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 },
   pointsText: { fontSize: 12, fontWeight: '600' },
-  taskTitle: { fontSize: 18, fontWeight: '600', flex: 1 },
+  taskTitle: { fontSize: 18, fontFamily: tokens.fonts.display, flex: 1 },
   rankBanner: {
-    borderRadius: tokens.radius.md, padding: 24, alignItems: 'center',
+    borderRadius: tokens.radius.md, padding: 24, alignItems: 'center', flexDirection: 'row', gap: 12,
     justifyContent: 'center', height: 100,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05, shadowRadius: 8, elevation: 2,
   },
-  rankText: { fontSize: 24, fontWeight: '700' },
+  rankText: { fontSize: 24, fontFamily: tokens.fonts.display },
   // Warning card
-  warningCard: { borderWidth: 1, borderColor: '#FCA5A5' },
-  warningTitle: { fontSize: 18, fontWeight: '700' },
+  warningCard: { borderWidth: 1, borderColor: theme.danger },
+  warningTitle: { fontSize: 18, fontFamily: tokens.fonts.display },
   warningBody: { fontSize: 14, lineHeight: 20 },
   warningActions: { flexDirection: 'row', gap: 12, marginTop: 4 },
 });

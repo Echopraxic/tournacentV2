@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { tokens, ColorMode, ThemeColors } from '@/constants/tokens';
 
 interface ThemeContextValue {
@@ -26,3 +26,9 @@ export function ThemeProvider({ children, defaultMode = 'light' }: {
 }
 
 export const useTheme = () => useContext(ThemeContext);
+
+/** Builds a style sheet from the active theme. Define `makeStyles` outside the component. */
+export function useThemedStyles<T>(makeStyles: (theme: ThemeColors) => T): T {
+  const { theme } = useTheme();
+  return useMemo(() => makeStyles(theme), [makeStyles, theme]);
+}

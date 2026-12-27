@@ -7,11 +7,13 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { supabase } from '@/lib/supabase';
+import { LoadingCoin } from '@/components/icons';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 // Supabase redirects the recovery email link back to tournacent://reset-password
 // with the session tokens in the URL fragment (or query). Pull them out so we
@@ -32,6 +34,8 @@ function parseTokensFromUrl(url: string) {
 type Phase = 'verifying' | 'ready' | 'invalid' | 'done';
 
 export default function ResetPassword() {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const url = Linking.useURL();
   const router = useRouter();
 
@@ -83,7 +87,7 @@ export default function ResetPassword() {
   if (phase === 'verifying') {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color="#10B981" />
+        <LoadingCoin />
         <Text style={styles.verifyingText}>Verifying your reset link…</Text>
       </View>
     );
@@ -143,7 +147,7 @@ export default function ResetPassword() {
               value={password}
               onChangeText={v => { setPassword(v); setError(null); }}
               secureTextEntry
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.subtext}
               autoFocus
             />
           </View>
@@ -156,7 +160,7 @@ export default function ResetPassword() {
               value={confirmPassword}
               onChangeText={v => { setConfirmPassword(v); setError(null); }}
               secureTextEntry
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.subtext}
             />
           </View>
 
@@ -179,36 +183,36 @@ export default function ResetPassword() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: theme.background },
   center: { justifyContent: 'center', alignItems: 'center' },
-  verifyingText: { marginTop: 16, fontSize: 15, color: '#6B7280' },
+  verifyingText: { marginTop: 16, fontSize: 15, color: theme.subtext },
   content: { flex: 1, padding: 24, justifyContent: 'center' },
   header: { alignItems: 'center', marginBottom: 40 },
-  title: { fontSize: 30, fontWeight: '700', color: '#111827', marginBottom: 8 },
-  subtitle: { fontSize: 15, color: '#6B7280', textAlign: 'center', lineHeight: 22 },
+  title: { fontSize: 30, fontFamily: tokens.fonts.display, color: theme.text, marginBottom: 8 },
+  subtitle: { fontSize: 15, color: theme.subtext, textAlign: 'center', lineHeight: 22 },
   form: { gap: 20 },
   inputGroup: { gap: 8 },
-  label: { fontSize: 14, fontWeight: '600', color: '#374151' },
+  label: { fontSize: 14, fontWeight: '600', color: theme.text },
   input: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.surface,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
-    color: '#111827',
+    color: theme.text,
   },
-  inputError: { borderColor: '#DC2626', backgroundColor: '#FFF8F8' },
-  errorBox: { backgroundColor: '#FEE2E2', borderRadius: 8, padding: 12 },
-  errorText: { fontSize: 14, color: '#DC2626', textAlign: 'center', lineHeight: 20 },
+  inputError: { borderColor: theme.danger, backgroundColor: theme.dangerSoft },
+  errorBox: { backgroundColor: theme.dangerSoft, borderRadius: 8, padding: 12 },
+  errorText: { fontSize: 14, color: theme.danger, textAlign: 'center', lineHeight: 20 },
   button: {
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
     marginTop: 12,
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  buttonText: { color: theme.onPrimary, fontSize: 16, fontWeight: '600' },
 });

@@ -15,8 +15,9 @@
     "android": {
       "package": "com.tournacent.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/icon.png",
-        "backgroundColor": "#10B981"
+        "foregroundImage": "./assets/images/adaptive-foreground.png",
+        "monochromeImage": "./assets/images/adaptive-monochrome.png",
+        "backgroundColor": "#1b5535"
       }
     },
     "web": {
@@ -29,10 +30,18 @@
       "expo-font",
       "expo-web-browser",
       [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#f8f3df"
+        }
+      ],
+      [
         "expo-notifications",
         {
-          "icon": "./assets/images/icon.png",
-          "color": "#10B981",
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#1b5535",
           "sounds": []
         }
       ],

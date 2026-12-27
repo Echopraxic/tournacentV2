@@ -41,7 +41,7 @@ export function ProgressBar({ progress, height = 8, trackColor }: ProgressBarPro
         styles.track,
         {
           height,
-          backgroundColor: trackColor ?? '#E5E7EB',
+          backgroundColor: trackColor ?? theme.border,
         },
       ]}
     >

@@ -10,8 +10,12 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
+import { ThemeColors, tokens } from '@/constants/tokens';
 
 export default function ForgotPassword() {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -65,7 +69,7 @@ export default function ForgotPassword() {
                 onChangeText={v => { setEmail(v); setError(null); }}
                 autoCapitalize="none"
                 keyboardType="email-address"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={theme.subtext}
                 autoFocus
               />
             </View>
@@ -96,10 +100,10 @@ export default function ForgotPassword() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.background,
   },
   content: {
     flex: 1,
@@ -112,13 +116,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 30,
-    fontWeight: '700',
-    color: '#111827',
+    fontFamily: tokens.fonts.display,
+    color: theme.text,
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 15,
-    color: '#6B7280',
+    color: theme.subtext,
     textAlign: 'center',
     lineHeight: 22,
   },
@@ -131,34 +135,34 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#374151',
+    color: theme.text,
   },
   input: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.surface,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
-    color: '#111827',
+    color: theme.text,
   },
   inputError: {
-    borderColor: '#DC2626',
-    backgroundColor: '#FFF8F8',
+    borderColor: theme.danger,
+    backgroundColor: theme.dangerSoft,
   },
   errorBox: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: theme.dangerSoft,
     borderRadius: 8,
     padding: 12,
   },
   errorText: {
     fontSize: 14,
-    color: '#DC2626',
+    color: theme.danger,
     textAlign: 'center',
     lineHeight: 20,
   },
   button: {
-    backgroundColor: '#10B981',
+    backgroundColor: theme.primary,
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
@@ -168,7 +172,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   buttonText: {
-    color: '#FFFFFF',
+    color: theme.onPrimary,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -178,7 +182,7 @@ const styles = StyleSheet.create({
   },
   backLinkText: {
     fontSize: 14,
-    color: '#10B981',
+    color: theme.primary,
     fontWeight: '600',
   },
 });

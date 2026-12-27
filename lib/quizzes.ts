@@ -1,3 +1,5 @@
+import type { TaskColorKey } from '@/constants/tokens';
+
 export interface QuizChoice {
   id: string;
   text: string;
@@ -13,7 +15,7 @@ export interface QuizQuestion {
 export interface QuizProfile {
   label: string;
   description: string;
-  color: string;
+  color: TaskColorKey;
   minScore: number;
   maxScore: number;
 }
@@ -148,7 +150,7 @@ const RISK_ASSESSMENT: QuizDefinition = {
       label: 'Conservative',
       description:
         'Capital preservation is your top priority. You prefer stable, low-risk vehicles like bonds, CDs, and money market funds — even if it means lower returns.',
-      color: '#3B82F6',
+      color: 'budget',
       minScore: 10,
       maxScore: 15,
     },
@@ -156,7 +158,7 @@ const RISK_ASSESSMENT: QuizDefinition = {
       label: 'Moderately Conservative',
       description:
         'You value stability but are willing to accept modest risk for slightly better returns. A mix of bonds with a small equity allocation suits you well.',
-      color: '#8B5CF6',
+      color: 'tracking',
       minScore: 16,
       maxScore: 21,
     },
@@ -164,7 +166,7 @@ const RISK_ASSESSMENT: QuizDefinition = {
       label: 'Moderate',
       description:
         'You seek a balance between growth and stability. A diversified portfolio of stocks and bonds helps you grow wealth while managing short-term swings.',
-      color: '#F59E0B',
+      color: 'cooking',
       minScore: 22,
       maxScore: 27,
     },
@@ -172,7 +174,7 @@ const RISK_ASSESSMENT: QuizDefinition = {
       label: 'Moderately Aggressive',
       description:
         'Growth is your primary focus and you can tolerate meaningful short-term losses. A stock-heavy portfolio with some diversification fits your profile.',
-      color: '#F97316',
+      color: 'debt_payment',
       minScore: 28,
       maxScore: 33,
     },
@@ -180,7 +182,7 @@ const RISK_ASSESSMENT: QuizDefinition = {
       label: 'Aggressive Growth',
       description:
         "You're focused on maximum long-term returns and can absorb significant volatility. Equities, growth funds, and higher-risk assets are well-suited to your goals.",
-      color: '#EF4444',
+      color: 'subscription',
       minScore: 34,
       maxScore: 40,
     },
