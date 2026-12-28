@@ -10,7 +10,7 @@ export const stripeApi = {
     return data;
   },
 
-  async createStripeAccount(): Promise<{ url: string; account_id: string }> {
+  async createStripeAccount(): Promise<{ complete: boolean; url?: string }> {
     const { data, error } = await supabase.functions.invoke('create-stripe-account', {
       body: {},
     });
@@ -29,9 +29,19 @@ export const stripeApi = {
       .eq('id', user.id)
       .single();
 
+    let complete = data?.stripe_onboarding_complete ?? false;
+    if (data?.stripe_account_id && !complete) {
+      // Setup was started: ask Stripe whether it has been finished since
+      const { data: check, error } = await supabase.functions.invoke('create-stripe-account', {
+        body: { check_only: true },
+      });
+      if (error) console.error('Could not check payout account:', error.message);
+      complete = !!check?.complete;
+    }
+
     return {
       stripe_account_id: data?.stripe_account_id ?? null,
-      stripe_onboarding_complete: data?.stripe_onboarding_complete ?? false,
+      stripe_onboarding_complete: complete,
     };
   },
 };

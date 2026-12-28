@@ -12,6 +12,7 @@ import {
   Linking,
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { usePaymentSheet } from '@/lib/stripe-rn';
 import { supabase } from '@/lib/supabase';
 import { stripeApi } from '@/lib/stripe';
@@ -459,8 +460,9 @@ export default function Wallet() {
     setStripeOnboarding(true);
     try {
       const { url } = await stripeApi.createStripeAccount();
-      await Linking.openURL(url);
-      // stripe-webhook will set stripe_onboarding_complete=true when Stripe fires account.updated
+      // Closes by itself when Stripe sends the user back to tournacent://wallet
+      if (url) await WebBrowser.openAuthSessionAsync(url, 'tournacent://wallet');
+      await fetchWalletData();
     } catch (error: any) {
       Alert.alert('Setup Error', error.message || 'Failed to start payout account setup.');
     } finally {

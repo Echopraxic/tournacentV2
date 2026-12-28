@@ -1,0 +1,11 @@
+project_id = "kqbxkeqyjrczvgksuyox"
+
+# Functions require a Supabase login token unless listed here.
+
+# Stripe can't send a login token. The function checks Stripe's signature itself.
+[functions.stripe-webhook]
+verify_jwt = false
+
+# Opened by the browser after payout setup. It only redirects back to the app.
+[functions.payout-return]
+verify_jwt = false
