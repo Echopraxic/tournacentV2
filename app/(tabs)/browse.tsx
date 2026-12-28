@@ -6,12 +6,11 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Share,
-  Platform,
   TextInput,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { shareInvite } from '@/lib/invites';
 import { supabase } from '@/lib/supabase';
 import { PRESET_CHALLENGES, PresetChallenge } from '@/lib/presets';
 import { Button } from '@/components/ui/Button';
@@ -23,10 +22,6 @@ import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
 import { ThemeColors, tokens } from '@/constants/tokens';
 
 type ModalStep = 'choose_type' | 'group_info' | 'group_sharing';
-
-const APP_STORE_URL = 'https://apps.apple.com/app/tournacent/id000000000'; // placeholder
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.tournacent'; // placeholder
-const INVITE_BASE_URL = 'https://tournacent.app/join';
 
 export default function BrowseScreen() {
   const styles = useThemedStyles(makeStyles);
@@ -139,31 +134,8 @@ export default function BrowseScreen() {
     }
   };
 
-  const handleShare = async () => {
-    if (!selectedPreset || !inviteCode) return;
-    const inviteUrl = `${INVITE_BASE_URL}/${inviteCode}`;
-    const storeLink = Platform.OS === 'ios' ? APP_STORE_URL : PLAY_STORE_URL;
-    const message = [
-      `I'm challenging you on Tournacent! 🏆`,
-      ``,
-      `Join my "${selectedPreset.name}" challenge and compete for the prize pool.`,
-      ``,
-      `Your invite code: ${inviteCode}`,
-      ``,
-      `📱 Download the app & join automatically:`,
-      storeLink,
-      ``,
-      `Already have Tournacent? Open: ${inviteUrl}`,
-    ].join('\n');
-
-    try {
-      await Share.share(
-        { message, url: inviteUrl },
-        { dialogTitle: 'Invite friends to your challenge' }
-      );
-    } catch (error) {
-      console.error('Share error:', error);
-    }
+  const handleShare = () => {
+    if (selectedPreset && inviteCode) shareInvite(selectedPreset.name, inviteCode);
   };
 
   const closeModal = () => {

@@ -25,7 +25,7 @@ A financial literacy challenge app where friends compete in groups by completing
 - **Name:** Tournacent
 - **Bundle ID / Package:** `com.tournacent.app`
 - **Deep Link Scheme:** `tournacent://`
-- **Invite Link Format:** `https://tournacent.app/join/TC-XXXX`
+- **Invite Link Format:** `https://tournacent.com/join/TC-XXXX`
 
 ---
 

@@ -5,8 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  Share,
-  Platform,
   TouchableOpacity,
 } from 'react-native';
 import Animated, {
@@ -18,6 +16,7 @@ import Animated, {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { shareInvite } from '@/lib/invites';
 import { findLatestCompleted } from '@/lib/results';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -25,10 +24,6 @@ import { Trophy, Target, Clock, Share2, Sun, Moon } from 'lucide-react-native';
 import { Art, LoadingCoin, getChallengeBadge, getRankMedal } from '@/components/icons';
 import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
 import { ThemeColors, tokens } from '@/constants/tokens';
-
-const APP_STORE_URL = 'https://apps.apple.com/app/tournacent/id000000000'; // placeholder
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.tournacent'; // placeholder
-const INVITE_BASE_URL = 'https://tournacent.app/join';
 
 interface Challenge {
   id: string;
@@ -187,27 +182,8 @@ export default function Home() {
     return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / (1000 * 60 * 60)));
   };
 
-  const handleShareAgain = async () => {
-    if (!challenge?.invite_code) return;
-    const inviteUrl = `${INVITE_BASE_URL}/${challenge.invite_code}`;
-    const storeLink = Platform.OS === 'ios' ? APP_STORE_URL : PLAY_STORE_URL;
-    const message = [
-      `I'm challenging you on Tournacent! 🏆`,
-      ``,
-      `Join my "${challenge.name}" challenge.`,
-      ``,
-      `Your invite code: ${challenge.invite_code}`,
-      ``,
-      `📱 Download & join automatically:`,
-      storeLink,
-      ``,
-      `Already have Tournacent? Open: ${inviteUrl}`,
-    ].join('\n');
-    try {
-      await Share.share({ message, url: inviteUrl });
-    } catch (error) {
-      console.error('Share error:', error);
-    }
+  const handleShareAgain = () => {
+    if (challenge?.invite_code) shareInvite(challenge.name, challenge.invite_code);
   };
 
   const handleDropOut = async () => {
