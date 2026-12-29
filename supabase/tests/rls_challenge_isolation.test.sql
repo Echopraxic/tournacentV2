@@ -11,7 +11,7 @@ BEGIN;
 -- Helper schema for the auth helpers below (rolled back with the test).
 CREATE SCHEMA IF NOT EXISTS tests;
 GRANT USAGE ON SCHEMA tests TO authenticated, anon;
-SELECT plan(16);
+SELECT plan(17);
 
 -- ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -58,23 +58,23 @@ BEGIN
   ON CONFLICT DO NOTHING;
 
   -- Challenge X (Alice's) — active so both users can browse it
-  INSERT INTO challenges (id, name, organizer_id, status, buy_in_amount, duration_days, type)
+  INSERT INTO challenges (id, name, organizer_id, status, buy_in_amount, duration_days, challenge_type)
   VALUES (cx_id, 'Challenge X', alice_id, 'active', 10, 30, 'group')
   ON CONFLICT DO NOTHING;
 
   -- Challenge Y (Bob's) — active
-  INSERT INTO challenges (id, name, organizer_id, status, buy_in_amount, duration_days, type)
+  INSERT INTO challenges (id, name, organizer_id, status, buy_in_amount, duration_days, challenge_type)
   VALUES (cy_id, 'Challenge Y', bob_id, 'active', 10, 30, 'group')
   ON CONFLICT DO NOTHING;
 
   -- Alice participates in Challenge X only
-  INSERT INTO challenge_participants (challenge_id, user_id, status)
-  VALUES (cx_id, alice_id, 'active')
+  INSERT INTO challenge_participants (challenge_id, user_id, payment_status)
+  VALUES (cx_id, alice_id, 'paid')
   ON CONFLICT DO NOTHING;
 
   -- Bob participates in Challenge Y only
-  INSERT INTO challenge_participants (challenge_id, user_id, status)
-  VALUES (cy_id, bob_id, 'active')
+  INSERT INTO challenge_participants (challenge_id, user_id, payment_status)
+  VALUES (cy_id, bob_id, 'paid')
   ON CONFLICT DO NOTHING;
 END;
 $$;
@@ -179,7 +179,7 @@ DECLARE
 BEGIN
   -- Bob submits forms, quizzes, text in Challenge Y
   INSERT INTO task_form_submissions (user_id, task_id, challenge_id, form_id, form_data)
-  VALUES (bob_id, task_y, cy_id, 'budget_form', '{"spent": 50}')
+  VALUES (bob_id, task_y, cy_id, 'annual_savings', '{"spent": 50}')
   ON CONFLICT DO NOTHING;
 
   INSERT INTO task_quiz_submissions (user_id, task_id, challenge_id, quiz_id, answers, score, profile_label)
@@ -192,7 +192,7 @@ BEGIN
 
   -- Alice submits in Challenge X
   INSERT INTO task_form_submissions (user_id, task_id, challenge_id, form_id, form_data)
-  VALUES (alice_id, task_x, cx_id, 'budget_form', '{"spent": 30}')
+  VALUES (alice_id, task_x, cx_id, 'annual_savings', '{"spent": 30}')
   ON CONFLICT DO NOTHING;
 END;
 $$;
@@ -245,8 +245,9 @@ SELECT is(
 SELECT tests.clear_auth();
 
 -- ── Test 10: Unauthenticated user cannot read any challenge participants ──────
+-- Tests 10-12 run as the anon role (RESET role would be the superuser, which bypasses RLS).
 
-RESET role;
+SET LOCAL role TO anon;
 
 SELECT is(
   (SELECT count(*)::int FROM challenge_participants),
@@ -269,6 +270,8 @@ SELECT is(
   0,
   'Unauthenticated user cannot read bank_transactions'
 );
+
+RESET role;
 
 -- ── Test 13: Active challenges are visible to any authenticated user ──────────
 
