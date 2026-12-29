@@ -1,5 +1,7 @@
 # Tournacent
 
+[![RLS tests](https://github.com/Echopraxic/tournacentV2/actions/workflows/rls-tests.yml/badge.svg)](https://github.com/Echopraxic/tournacentV2/actions/workflows/rls-tests.yml)
+
 A financial literacy challenge app where friends compete in groups by completing real financial tasks to win a pooled prize. Built with Expo Router (React Native) + Supabase.
 
 ---
