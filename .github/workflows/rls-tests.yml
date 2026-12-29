@@ -1,0 +1,36 @@
+name: RLS tests
+
+# Runs the pgTAP row-level-security suite (supabase/tests) against a fresh local
+# Supabase stack with every migration applied. Closes the open item in RLS_AUDIT_REPORT.md.
+on:
+  push:
+    branches: [master, 'ci/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rls-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rls:
+    name: Migrations apply and RLS tests pass
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
+        with:
+          version: latest
+      - name: Create a default config if the repo has none
+        run: '[ -f supabase/config.toml ] || supabase init --force'
+      - name: Start the database (applies all migrations)
+        run: supabase db start
+      - name: Run the RLS test suite
+        run: supabase test db
+      - name: Stop
+        if: always()
+        run: supabase stop --no-backup

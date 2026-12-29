@@ -7,7 +7,11 @@
 */
 
 BEGIN;
-SELECT plan(16);
+
+-- Helper schema for the auth helpers below (rolled back with the test).
+CREATE SCHEMA IF NOT EXISTS tests;
+GRANT USAGE ON SCHEMA tests TO authenticated, anon;
+SELECT plan(17);
 
 -- ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -54,30 +58,30 @@ BEGIN
   ON CONFLICT DO NOTHING;
 
   -- Challenge X (Alice's) — active so both users can browse it
-  INSERT INTO challenges (id, name, organizer_id, status, buy_in_amount, duration_days, type)
+  INSERT INTO challenges (id, name, organizer_id, status, buy_in_amount, duration_days, challenge_type)
   VALUES (cx_id, 'Challenge X', alice_id, 'active', 10, 30, 'group')
   ON CONFLICT DO NOTHING;
 
   -- Challenge Y (Bob's) — active
-  INSERT INTO challenges (id, name, organizer_id, status, buy_in_amount, duration_days, type)
+  INSERT INTO challenges (id, name, organizer_id, status, buy_in_amount, duration_days, challenge_type)
   VALUES (cy_id, 'Challenge Y', bob_id, 'active', 10, 30, 'group')
   ON CONFLICT DO NOTHING;
 
   -- Alice participates in Challenge X only
-  INSERT INTO challenge_participants (challenge_id, user_id, status)
-  VALUES (cx_id, alice_id, 'active')
+  INSERT INTO challenge_participants (challenge_id, user_id, payment_status)
+  VALUES (cx_id, alice_id, 'paid')
   ON CONFLICT DO NOTHING;
 
   -- Bob participates in Challenge Y only
-  INSERT INTO challenge_participants (challenge_id, user_id, status)
-  VALUES (cy_id, bob_id, 'active')
+  INSERT INTO challenge_participants (challenge_id, user_id, payment_status)
+  VALUES (cy_id, bob_id, 'paid')
   ON CONFLICT DO NOTHING;
 END;
 $$;
 
 -- ── Test 1: challenge isolation — Alice cannot read Challenge Y participants ──
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000001');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000001');
 
 SELECT is(
   (SELECT count(*)::int FROM challenge_participants
@@ -86,11 +90,11 @@ SELECT is(
   'Alice cannot read Challenge Y participants'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Test 2: Bob cannot read Challenge X participants ─────────────────────────
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000002');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000002');
 
 SELECT is(
   (SELECT count(*)::int FROM challenge_participants
@@ -99,11 +103,11 @@ SELECT is(
   'Bob cannot read Challenge X participants'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Test 3: Alice CAN read Challenge X participants (her own challenge) ───────
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000001');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000001');
 
 SELECT ok(
   (SELECT count(*)::int FROM challenge_participants
@@ -111,7 +115,7 @@ SELECT ok(
   'Alice can read her own Challenge X participants'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Seed task completions ─────────────────────────────────────────────────────
 
@@ -139,7 +143,7 @@ $$;
 
 -- ── Test 4: Alice cannot read Bob's task completions in Challenge Y ───────────
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000001');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000001');
 
 SELECT is(
   (SELECT count(*)::int FROM task_completions
@@ -148,11 +152,11 @@ SELECT is(
   'Alice cannot read task completions in Challenge Y'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Test 5: Bob CAN read his own task completions in Challenge Y ──────────────
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000002');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000002');
 
 SELECT ok(
   (SELECT count(*)::int FROM task_completions
@@ -160,7 +164,7 @@ SELECT ok(
   'Bob can read his own task completions in Challenge Y'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Seed form/quiz/counter/text submissions ───────────────────────────────────
 
@@ -175,7 +179,7 @@ DECLARE
 BEGIN
   -- Bob submits forms, quizzes, text in Challenge Y
   INSERT INTO task_form_submissions (user_id, task_id, challenge_id, form_id, form_data)
-  VALUES (bob_id, task_y, cy_id, 'budget_form', '{"spent": 50}')
+  VALUES (bob_id, task_y, cy_id, 'annual_savings', '{"spent": 50}')
   ON CONFLICT DO NOTHING;
 
   INSERT INTO task_quiz_submissions (user_id, task_id, challenge_id, quiz_id, answers, score, profile_label)
@@ -188,14 +192,14 @@ BEGIN
 
   -- Alice submits in Challenge X
   INSERT INTO task_form_submissions (user_id, task_id, challenge_id, form_id, form_data)
-  VALUES (alice_id, task_x, cx_id, 'budget_form', '{"spent": 30}')
+  VALUES (alice_id, task_x, cx_id, 'annual_savings', '{"spent": 30}')
   ON CONFLICT DO NOTHING;
 END;
 $$;
 
 -- ── Test 6: Alice cannot read Bob's form submissions ─────────────────────────
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000001');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000001');
 
 SELECT is(
   (SELECT count(*)::int FROM task_form_submissions
@@ -212,11 +216,11 @@ SELECT ok(
   'Alice can read her own form submissions in Challenge X'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Test 8: Alice cannot read Bob's quiz submissions ─────────────────────────
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000001');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000001');
 
 SELECT is(
   (SELECT count(*)::int FROM task_quiz_submissions
@@ -225,11 +229,11 @@ SELECT is(
   'Alice cannot read quiz submissions from Challenge Y'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Test 9: Alice cannot read Bob's text submissions ─────────────────────────
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000001');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000001');
 
 SELECT is(
   (SELECT count(*)::int FROM task_text_submissions
@@ -238,11 +242,12 @@ SELECT is(
   'Alice cannot read text submissions from Challenge Y'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Test 10: Unauthenticated user cannot read any challenge participants ──────
+-- Tests 10-12 run as the anon role (RESET role would be the superuser, which bypasses RLS).
 
-RESET role;
+SET LOCAL role TO anon;
 
 SELECT is(
   (SELECT count(*)::int FROM challenge_participants),
@@ -266,9 +271,11 @@ SELECT is(
   'Unauthenticated user cannot read bank_transactions'
 );
 
+RESET role;
+
 -- ── Test 13: Active challenges are visible to any authenticated user ──────────
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000001');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000001');
 
 -- Alice (only in Challenge X) should still see Challenge Y in browse list
 SELECT ok(
@@ -276,11 +283,11 @@ SELECT ok(
   'Alice can browse all active challenges (by design)'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Test 14: user_is_challenge_participant returns correct results ─────────────
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000001');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000001');
 
 SELECT ok(
   user_is_challenge_participant('10000000-0000-0000-0000-000000000001'),
@@ -292,7 +299,7 @@ SELECT ok(
   'user_is_challenge_participant returns false for Alice in Challenge Y'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Test 15: plaid_items — user can only read own plaid item ─────────────────
 
@@ -309,7 +316,7 @@ BEGIN
 END;
 $$;
 
-PERFORM tests.set_auth('00000000-0000-0000-0000-000000000001');
+SELECT tests.set_auth('00000000-0000-0000-0000-000000000001');
 
 SELECT is(
   (SELECT count(*)::int FROM plaid_items),
@@ -317,7 +324,7 @@ SELECT is(
   'Alice reads exactly one plaid_items row (her own)'
 );
 
-PERFORM tests.clear_auth();
+SELECT tests.clear_auth();
 
 -- ── Test 16: Storage — Alice cannot read from Bob's folder ───────────────────
 -- Note: storage.objects RLS uses bucket_id + foldername check.
